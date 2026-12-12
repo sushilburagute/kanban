@@ -1,7 +1,7 @@
 # ADR-0003 — State Management via React Context + Hooks
 
 - **Date:** 2025-10-21
-- **Status:** Accepted
+- **Status:** Superseded. The workspace now uses Zustand selectors and hydration hooks. See the [current architecture](../ARCHITECTURE.md).
 
 ## Context
 - The app has two primary state domains:

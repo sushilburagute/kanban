@@ -1,7 +1,7 @@
 # ADR-0001 — Local-First Persistence with IndexedDB
 
 - **Date:** 2025-10-21
-- **Status:** Accepted
+- **Status:** IndexedDB retained. Storage helpers now live in `src/lib/storage.ts` and Settings supports JSON backup and restore. See the [current architecture](../ARCHITECTURE.md).
 
 ## Context
 - The product promise (README) emphasises “no backend, everything stays on your device”.

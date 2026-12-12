@@ -3,114 +3,63 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/*
-  Darkroom identity — a print emerging under safelight. Exactly one hue
-  lives in this application; everything else is warm-neutral grey. Priority
-  is not colour-coded, it is *density*: the amount of that one hue, which is
-  the thing a darkroom actually measures. Dark is the room; light is the
-  finished print seen in daylight.
-*/
 :root {
-  /* Daylight — the print, dried, on warm neutral stock. */
-  --background: #e6e2dd;
-  --foreground: #1c1917;
-  --card: #f3f0ec;
-  --card-foreground: #1c1917;
-  --popover: #f7f5f2;
-  --popover-foreground: #1c1917;
-  --primary: #1c1917;
-  --primary-foreground: #f3f0ec;
-  --secondary: #dcd7d1;
-  --secondary-foreground: #1c1917;
-  --muted: #dfdad4;
-  --muted-foreground: #6b625d;
-  --accent: #dcd7d1;
-  --accent-foreground: #1c1917;
-  --destructive: #a8331f;
-  --destructive-foreground: #f7f5f2;
-  --border: #cdc7c0;
-  --input: #bdb6ae;
-  --ring: #b34c2b;
-
-  /*
-    Deeper than the safelight orange used in dark mode: on light stock the
-    accent carries white text on brand buttons, and #c2542f only reached
-    4.19:1 against --brand-foreground. #b34c2b clears AA at 4.79:1.
-  */
-  --brand: #b34c2b;
-  --brand-foreground: #f7f5f2;
-
-  /* Scrim behind modals — the room going dark. */
-  --overlay: #1c1917;
-
-  /*
-    Density steps of --brand mixed toward --background: 100% / 60% / 38%.
-    Written as literal hex rather than color-mix(): custom-property
-    substitution resolves on the element that declares it, so a single
-    :root definition referencing var(--background) would not re-resolve
-    under .dark. Each mode carries its own values.
-  */
-  --priority-high: #b34c2b;
-  --priority-medium: #cd7d5e;
-  --priority-low: #dcb0a0;
-
-  --radius: 0.25rem;
-
-  /* The sidebar shares the paper surface — one quiet room, not two-tone chrome. */
-  --sidebar: #e6e2dd;
-  --sidebar-foreground: #1c1917;
-  --sidebar-primary: #b34c2b;
-  --sidebar-primary-foreground: #f7f5f2;
-  --sidebar-accent: #dcd7d1;
-  --sidebar-accent-foreground: #1c1917;
-  --sidebar-border: #cdc7c0;
-  --sidebar-ring: #b34c2b;
+  --background: #f3f7f3;
+  --foreground: #122d26;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --secondary: #e1ede5;
+  --muted: #e9f0ea;
+  --muted-foreground: #4d675c;
+  --destructive: #ab302e;
+  --destructive-foreground: #ffffff;
+  --border: #cbdcd4;
+  --input: #abc2b6;
+  --brand: #116448;
+  --brand-foreground: #ffffff;
+  --priority-medium: #50997b;
+  --priority-low: #96bdab;
+  --overlay: #061d16;
+  --radius: 0.5rem;
 }
 
 .dark {
-  /* Safelight — the room is lit by one lamp and the print is the warm thing in it. */
-  --background: #0d0b0c;
-  --foreground: #e8e2e0;
-  --card: #151112;
-  --card-foreground: #e8e2e0;
-  --popover: #191415;
-  --popover-foreground: #e8e2e0;
-  --primary: #e8e2e0;
-  --primary-foreground: #0d0b0c;
-  --secondary: #201a1b;
-  --secondary-foreground: #e8e2e0;
-  --muted: #1b1617;
-  --muted-foreground: #8a7e80;
-  --accent: #201a1b;
-  --accent-foreground: #e8e2e0;
-  /*
-    Destructive stays inside the warm-red family on purpose — deeper and
-    more saturated than the safelight. It separates from --brand by depth,
-    not by hue, which keeps the one-hue thesis intact.
-  */
-  --destructive: #b83a2e;
-  --destructive-foreground: #f3efee;
-  --border: #241c1e;
-  --input: #322829;
-  --ring: #d9633f;
+  --background: #0a1b17;
+  --foreground: #ecf6ed;
+  --card: #122c24;
+  --popover: #16372c;
+  --secondary: #224738;
+  --muted: #173329;
+  --muted-foreground: #a6c3b6;
+  --destructive: #ff9993;
+  --destructive-foreground: #40100e;
+  --border: #284c40;
+  --input: #426859;
+  --brand: #bdec91;
+  --brand-foreground: #103728;
+  --priority-medium: #70b693;
+  --priority-low: #488971;
+}
 
-  --brand: #d9633f;
-  --brand-foreground: #17100e;
-
-  --overlay: #050404;
-
-  --priority-high: #d9633f;
-  --priority-medium: #8f4530;
-  --priority-low: #5c2f24;
-
-  --sidebar: #0d0b0c;
-  --sidebar-foreground: #e8e2e0;
-  --sidebar-primary: #d9633f;
-  --sidebar-primary-foreground: #17100e;
-  --sidebar-accent: #201a1b;
-  --sidebar-accent-foreground: #e8e2e0;
-  --sidebar-border: #241c1e;
-  --sidebar-ring: #d9633f;
+:root,
+.dark {
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --primary: var(--foreground);
+  --primary-foreground: var(--background);
+  --secondary-foreground: var(--foreground);
+  --accent: var(--secondary);
+  --accent-foreground: var(--foreground);
+  --ring: var(--brand);
+  --priority-high: var(--brand);
+  --sidebar: var(--background);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--brand);
+  --sidebar-primary-foreground: var(--brand-foreground);
+  --sidebar-accent: var(--secondary);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--brand);
 }
 
 @theme inline {
@@ -157,8 +106,8 @@
   --radius-lg: calc(var(--radius) + 2px);
   --radius-xl: calc(var(--radius) + 6px);
 
-  --font-sans: var(--font-archivo), system-ui, sans-serif;
-  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 }
 
 @layer base {
@@ -174,16 +123,7 @@
   }
 }
 
-/*
-  Sonner ships its own palette and injects it unlayered, so this override has
-  to stay outside @layer base or it loses the cascade outright. The :root
-  prefix takes specificity to (0,3,0), which beats sonner's own
-  [data-sonner-toaster][data-sonner-theme="…"] at (0,2,0) regardless of which
-  stylesheet the browser happens to insert last.
-
-  Without this, toasts render on sonner's neutral surface — #fff in light,
-  pure #000 in dark — neither of which belongs to the warm-neutral palette.
-*/
+/* Keep Sonner surfaces consistent with both Alpine themes. */
 :root [data-sonner-toaster][data-sonner-theme] {
   --normal-bg: var(--popover);
   --normal-bg-hover: var(--accent);
@@ -200,35 +140,30 @@
   text-transform: uppercase;
 }
 
-/*
-  Cards develop — a print coming up in the tray. Used on board load
-  (staggered down each column) and once more when a card is dropped into a
-  new column. Nothing else in the app animates.
-*/
 @keyframes develop {
   from {
     opacity: 0;
-    filter: blur(4px);
+    translate: 0 3px;
   }
   to {
     opacity: 1;
-    /* Deliberately no `filter` here. Lightning CSS minifies `blur(0)` to the
-       invalid `blur()`; omitting the property lets the blur interpolate back
-       to the element's own `none`, which is equivalent and can't be mangled. */
+    translate: none;
   }
 }
-
 @utility develop {
-  animation: develop var(--develop-duration, 320ms) ease-out both;
+  animation: develop var(--develop-duration, 200ms) ease-out both;
 }
 
-/*
-  Unlayered, so it beats the utilities layer regardless of source order.
-  Reduced motion is a requirement here, not a nicety — the effect is a
-  full-card blur.
-*/
 @media (prefers-reduced-motion: reduce) {
   .develop {
     animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [role="dialog"],
+  [class~="bg-overlay/70"] {
+    animation: none !important;
+    transition: none !important;
   }
 }

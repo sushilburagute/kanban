@@ -3,6 +3,8 @@
 import * as React from "react";
 import {
   closestCorners,
+  pointerWithin,
+  type CollisionDetection,
   DndContext,
   DragEndEvent,
   DragOverlay,
@@ -29,6 +31,19 @@ import { TaskCardGhost } from "./KanbanTaskCard";
 
 type DragData = { type: "task" | "column" | "column-drop"; columnId?: string };
 
+// A drag from the edge of a wide card can leave most of its rectangle in
+// another lane. Prefer the actual pointer; keyboard drags have no pointer.
+const detectDrop: CollisionDetection = (args) => {
+  if (!args.pointerCoordinates) return closestCorners(args);
+  const hits = pointerWithin(args);
+  const wantColumn = args.active.data.current?.type === "column";
+  const target = hits.find(
+    (hit) => hit.data?.droppableContainer.data.current?.type === (wantColumn ? "column" : "task")
+  );
+  if (target) return [target];
+  return hits.length ? hits : closestCorners(args);
+};
+
 type KanbanBoardProps = {
   columns: BoardColumn[];
   /** Tasks currently visible (filtered). Equal to all tasks when not filtering. */
@@ -40,6 +55,8 @@ type KanbanBoardProps = {
   onAddColumn: (title: string) => void;
   onAddTask: (columnId: string) => void;
   onTaskOpen: (task: KanbanTask) => void;
+  onQuickCreate: (columnId: string, title: string) => void;
+  onQuickRename: (task: KanbanTask, title: string) => void;
   onEditColumn: (column: BoardColumn) => void;
 };
 
@@ -53,6 +70,8 @@ export function KanbanBoard({
   onAddColumn,
   onAddTask,
   onTaskOpen,
+  onQuickCreate,
+  onQuickRename,
   onEditColumn,
 }: KanbanBoardProps) {
   const sensors = useSensors(
@@ -179,7 +198,11 @@ export function KanbanBoard({
       for (const column of columns) {
         const list = nextByColumn.get(column.id) ?? [];
         list.forEach((task, index) => {
-          nextTasks.push({ ...task, columnId: column.id, order: index });
+          nextTasks.push(
+            task.order === index && task.columnId === column.id
+              ? task
+              : { ...task, columnId: column.id, order: index }
+          );
         });
       }
 
@@ -191,12 +214,13 @@ export function KanbanBoard({
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCorners}
+      collisionDetection={detectDrop}
+      autoScroll={{ threshold: { x: 0.07, y: 0.12 } }}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       onDragCancel={() => setActiveTask(null)}
     >
-      <div className="flex items-start gap-6 pb-4">
+      <div className="flex items-start gap-4 pb-4">
         <SortableContext
           items={columns.map((column) => `column:${column.id}`)}
           strategy={horizontalListSortingStrategy}
@@ -212,6 +236,8 @@ export function KanbanBoard({
               lastMovedTaskId={lastMovedTaskId}
               onAddTask={onAddTask}
               onTaskOpen={onTaskOpen}
+              onQuickCreate={onQuickCreate}
+              onQuickRename={onQuickRename}
               onEditColumn={onEditColumn}
             />
           ))}
@@ -243,7 +269,7 @@ function AddColumnRail({ onAdd }: { onAdd: (title: string) => void }) {
       <button
         type="button"
         onClick={() => setEditing(true)}
-        className="flex w-[220px] shrink-0 items-center gap-1.5 rounded-md px-2 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex snap-start w-[220px] shrink-0 items-center gap-1.5 rounded-md px-2 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Plus className="h-4 w-4" aria-hidden="true" />
         Add column
@@ -262,6 +288,7 @@ function AddColumnRail({ onAdd }: { onAdd: (title: string) => void }) {
       <Input
         autoFocus
         value={title}
+        aria-label="Column name"
         placeholder="Column name"
         onChange={(event) => setTitle(event.target.value)}
         onKeyDown={(event) => {

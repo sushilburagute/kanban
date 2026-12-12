@@ -1,4 +1,10 @@
-import type { BoardColumn, KanbanTask, TaskPriority } from "@/types/kanban";
+import type {
+  BoardColumn,
+  BoardTemplate,
+  KanbanTask,
+  TaskPriority,
+  Recurrence,
+} from "@/types/kanban";
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
@@ -103,10 +109,14 @@ export function createSeedTasks(): KanbanTask[] {
   ];
 }
 
-export function normalizeTaskOrder(tasks: KanbanTask[]): KanbanTask[] {
+export function normalizeTaskOrder(
+  tasks: KanbanTask[],
+  changed?: ReadonlySet<string>
+): KanbanTask[] {
   const byColumn = new Map<string, KanbanTask[]>();
 
   tasks.forEach((task) => {
+    if (changed && !changed.has(task.columnId)) return;
     const bucket = byColumn.get(task.columnId) ?? [];
     bucket.push(task);
     byColumn.set(task.columnId, bucket);
@@ -114,20 +124,21 @@ export function normalizeTaskOrder(tasks: KanbanTask[]): KanbanTask[] {
 
   const updated = new Map<string, KanbanTask>();
 
-  for (const [columnId, columnTasks] of byColumn.entries()) {
+  for (const columnTasks of byColumn.values()) {
     columnTasks
       .sort((a, b) => {
+        if (!!a.archivedAt !== !!b.archivedAt) return a.archivedAt ? 1 : -1;
         if (a.order === b.order) {
           return a.createdAt.localeCompare(b.createdAt);
         }
         return a.order - b.order;
       })
       .forEach((task, index) => {
-        updated.set(task.id, { ...task, columnId, order: index });
+        if (task.order !== index) updated.set(task.id, { ...task, order: index });
       });
   }
 
-  return tasks.map((task) => updated.get(task.id) ?? task);
+  return updated.size ? tasks.map((task) => updated.get(task.id) ?? task) : tasks;
 }
 
 export function toDateInputValue(isoDate?: string) {
@@ -172,4 +183,58 @@ export function generateBoardId() {
 
 export function generateColumnId() {
   return randomId("column");
+}
+
+const templates = {
+  personal: {
+    columns: ["Inbox", "This week", "Today", "Done"],
+    cards: ["Plan the week", "Review the calendar", "Choose a top priority"],
+  },
+  software: {
+    columns: ["Backlog", "In progress", "Review", "Shipped"],
+    cards: ["Define acceptance criteria", "Build a prototype", "Review test coverage"],
+  },
+  content: {
+    columns: ["Ideas", "Draft", "Edit", "Published"],
+    cards: ["Collect references", "Write the first draft", "Check links and images"],
+  },
+};
+
+export function instantiateTemplate(template: BoardTemplate = "blank", guides = false) {
+  if (template === "blank") {
+    return { columns: createDefaultColumns(), tasks: guides ? createSeedTasks() : [] };
+  }
+  const preset = templates[template];
+  const columns = preset.columns.map((title, index) => ({
+    id: generateColumnId(),
+    title,
+    countsAsDone: index === preset.columns.length - 1,
+  }));
+  const now = new Date().toISOString();
+  const tasks = preset.cards.map((title, index): KanbanTask => ({
+    id: generateTaskId(),
+    title,
+    columnId: columns[index].id,
+    priority: "medium",
+    labels: [],
+    order: 0,
+    createdAt: now,
+    updatedAt: now,
+  }));
+  return { columns, tasks };
+}
+
+/** Clamp monthly occurrences to the destination month's final calendar day. */
+export function nextDueDate(interval: Recurrence, dueDate: string | undefined, now: Date) {
+  const date = dueDate
+    ? new Date(dueDate)
+    : new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  if (interval === "monthly") {
+    const day = date.getUTCDate();
+    date.setUTCMonth(date.getUTCMonth() + 2, 0);
+    date.setUTCDate(Math.min(day, date.getUTCDate()));
+  } else {
+    date.setUTCDate(date.getUTCDate() + (interval === "daily" ? 1 : 7));
+  }
+  return date.toISOString();
 }

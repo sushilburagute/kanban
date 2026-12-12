@@ -18,9 +18,7 @@ export function useWorkspaceHydration() {
 /** Loads a board's tasks on demand; ready is false until they're in memory. */
 export function useBoardTasks(boardId: string | undefined) {
   const hydrated = useWorkspaceStore((state) => state.hydrated);
-  const tasks = useWorkspaceStore((state) =>
-    boardId ? state.tasksByBoard[boardId] : undefined
-  );
+  const tasks = useWorkspaceStore((state) => (boardId ? state.tasksByBoard[boardId] : undefined));
 
   React.useEffect(() => {
     if (!hydrated || !boardId) return;

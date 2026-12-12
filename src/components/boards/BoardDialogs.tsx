@@ -16,7 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useWorkspaceStore } from "@/store/workspace";
-import type { KanbanBoard } from "@/types/kanban";
+import type { BoardTemplate, KanbanBoard } from "@/types/kanban";
 
 type CreateBoardDialogProps = {
   open: boolean;
@@ -28,6 +28,7 @@ export function CreateBoardDialog({ open, onOpenChange }: CreateBoardDialogProps
   const addBoard = useWorkspaceStore((state) => state.addBoard);
 
   const [name, setName] = React.useState("");
+  const [template, setTemplate] = React.useState<BoardTemplate>("blank");
   const [withSeedData, setWithSeedData] = React.useState(false);
   const [isCreating, setIsCreating] = React.useState(false);
 
@@ -36,6 +37,7 @@ export function CreateBoardDialog({ open, onOpenChange }: CreateBoardDialogProps
     if (!next) {
       setName("");
       setWithSeedData(false);
+      setTemplate("blank");
     }
   };
 
@@ -45,9 +47,14 @@ export function CreateBoardDialog({ open, onOpenChange }: CreateBoardDialogProps
 
     setIsCreating(true);
     try {
-      const board = await addBoard(name, { withSeedData });
+      const board = await addBoard(name, {
+        withSeedData: template === "blank" && withSeedData,
+        template,
+      });
       handleOpenChange(false);
       router.push(`/boards/${board.id}`);
+    } catch {
+      // Storage reports the error. Keep this dialog open for a retry.
     } finally {
       setIsCreating(false);
     }
@@ -55,13 +62,10 @@ export function CreateBoardDialog({ open, onOpenChange }: CreateBoardDialogProps
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[92dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>New board</DialogTitle>
-          <DialogDescription>
-            A board starts with To do, In progress, and Done — you can rename, add, and reorder
-            columns once it exists.
-          </DialogDescription>
+          <DialogDescription>Start from a template or choose your own columns.</DialogDescription>
         </DialogHeader>
 
         <form id="create-board-form" className="space-y-4" onSubmit={handleSubmit}>
@@ -76,26 +80,43 @@ export function CreateBoardDialog({ open, onOpenChange }: CreateBoardDialogProps
             />
           </div>
 
-          <label
-            htmlFor="board-seed"
-            className="flex cursor-pointer items-start gap-3 rounded-md border bg-muted/40 p-3"
-          >
-            <input
-              id="board-seed"
-              type="checkbox"
-              className="mt-0.5 h-4 w-4 accent-brand"
-              checked={withSeedData}
-              onChange={(event) => setWithSeedData(event.target.checked)}
-            />
-            <span className="space-y-1">
-              <span className="block text-sm font-medium text-foreground">
-                Include guide cards
+          <div className="space-y-2">
+            <Label htmlFor="board-template">Template</Label>
+            <select
+              id="board-template"
+              value={template}
+              onChange={(event) => setTemplate(event.target.value as typeof template)}
+              className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm"
+            >
+              <option value="blank">Blank board</option>
+              <option value="personal">Personal tasks</option>
+              <option value="software">Software development</option>
+              <option value="content">Content calendar</option>
+            </select>
+          </div>
+
+          {template === "blank" && (
+            <label
+              htmlFor="board-seed"
+              className="flex cursor-pointer items-start gap-3 rounded-md border bg-muted/40 p-3"
+            >
+              <input
+                id="board-seed"
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 accent-brand"
+                checked={withSeedData}
+                onChange={(event) => setWithSeedData(event.target.checked)}
+              />
+              <span className="space-y-1">
+                <span className="block text-sm font-medium text-foreground">
+                  Include guide cards
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  Six sample cards that walk through dragging, editing, and customizing the board.
+                </span>
               </span>
-              <span className="block text-xs text-muted-foreground">
-                Six sample cards that walk through dragging, editing, and customizing the board.
-              </span>
-            </span>
-          </label>
+            </label>
+          )}
         </form>
 
         <DialogFooter>
@@ -127,16 +148,21 @@ export function DeleteBoardDialog({ board, onClose }: DeleteBoardDialogProps) {
 
     setIsDeleting(true);
     try {
-      const remaining = useWorkspaceStore
-        .getState()
-        .boards.filter((item) => item.id !== board.id);
+      const remaining = useWorkspaceStore.getState().boards.filter((item) => item.id !== board.id);
 
       await useWorkspaceStore.getState().deleteBoard(board.id);
+      try {
+        localStorage.removeItem("kanban.views." + board.id);
+      } catch {
+        /* optional preferences */
+      }
       onClose();
 
       if (pathname === `/boards/${board.id}`) {
         router.replace(remaining.length ? `/boards/${remaining[0].id}` : "/boards");
       }
+    } catch {
+      // Storage reports the error. Keep this dialog open for a retry.
     } finally {
       setIsDeleting(false);
     }

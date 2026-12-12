@@ -10,13 +10,13 @@ export function BoardCard({ snapshot }: { snapshot: BoardSnapshot }) {
 
   const lastUpdatedLabel = lastUpdatedAt ? formatTimeDistance(new Date(lastUpdatedAt)) : "—";
   const upcomingDueLabel = upcomingDueDate
-    ? `Next due ${formatTimeDistance(new Date(upcomingDueDate))}`
+    ? `Earliest open deadline: ${new Date(upcomingDueDate).toLocaleDateString(undefined, { timeZone: "UTC" })}`
     : "No upcoming due dates";
 
   return (
     <Link
       href={`/boards/${id}`}
-      className="group flex flex-col gap-4 rounded-lg border bg-card p-5 transition-colors hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group flex min-w-0 flex-col gap-4 rounded-lg border bg-card p-5 transition-colors hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <div className="flex items-center justify-between gap-2">
         <h3 className="truncate text-base font-semibold text-foreground">{name}</h3>
@@ -41,7 +41,7 @@ export function BoardCard({ snapshot }: { snapshot: BoardSnapshot }) {
         </div>
       </div>
 
-      <p className="font-mono text-xs leading-relaxed text-muted-foreground">
+      <p className="break-words font-mono text-xs leading-relaxed text-muted-foreground">
         {perColumn.map(({ column, count }, index) => (
           <span key={column.id}>
             {index > 0 ? " · " : ""}

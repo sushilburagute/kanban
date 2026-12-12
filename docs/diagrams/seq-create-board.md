@@ -1,5 +1,7 @@
 # Sequence — Create Board
 
+> Historical snapshot of the original implementation. See the [current architecture](../ARCHITECTURE.md) and [setup guide](../../README.md) for the current release.
+
 ```mermaid
 sequenceDiagram
     participant U as User
