@@ -14,8 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
           cache: yarn
@@ -29,12 +29,14 @@ jobs:
           BASE_URL: http://127.0.0.1:3000
         run: |
           yarn start -H 127.0.0.1 &
-          curl --retry 15 --retry-connrefused --retry-delay 1 --fail --silent "$BASE_URL" >/dev/null
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --show-error --retry 15 --retry-connrefused --retry-delay 1 --fail --silent "$BASE_URL" >/dev/null
           yarn e2e
           yarn smoke
           yarn bench
           yarn perf
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: browser-results
@@ -50,7 +52,7 @@ jobs:
       contents: write
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Publish verified release
         env:
           GH_TOKEN: ${{ github.token }}
