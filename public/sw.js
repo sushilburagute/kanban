@@ -11,6 +11,31 @@ const ARTWORK = [
 ];
 const PAGES = ["/", "/boards", "/settings", "/stats", "/today", "/calendar", "/history"];
 
+// Turbopack embeds lazy imports in the parent script, including nested imports
+// such as the editor's Markdown renderer. Only follow local, hashed chunk paths.
+async function cacheLazyChunks(cache, assets) {
+  const seen = new Set([...assets].map((path) => path.split("?")[0]));
+  let scripts = [...assets].filter((path) => /\.js(?:\?|$)/.test(path));
+  while (scripts.length) {
+    const next = new Set();
+    await Promise.all(
+      scripts.map(async (path) => {
+        const response = await cache.match(path);
+        if (!response) return;
+        const source = await response.text();
+        for (const match of source.matchAll(/["'](static\/chunks\/[\w.-]+\.(?:js|css))["']/g)) {
+          const chunk = "/_next/" + match[1];
+          if (seen.has(chunk)) continue;
+          seen.add(chunk);
+          next.add(chunk);
+        }
+      })
+    );
+    if (next.size) await cache.addAll([...next]);
+    scripts = [...next].filter((path) => path.endsWith(".js"));
+  }
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
@@ -30,12 +55,12 @@ self.addEventListener("install", (event) => {
         })
       );
       const manifest = await fetch("/offline-assets.json", { cache: "reload" });
-      if (manifest.ok) {
-        for (const file of await manifest.json()) {
-          if (file.startsWith("/_next/static/chunks/")) assets.add(file);
-        }
+      const chunks = manifest.ok ? await manifest.json() : [];
+      for (const file of chunks) {
+        if (file.startsWith("/_next/static/chunks/")) assets.add(file);
       }
       await cache.addAll([...assets]);
+      if (!chunks.length) await cacheLazyChunks(cache, assets);
     })()
   );
 });
@@ -69,7 +94,9 @@ self.addEventListener("fetch", (event) => {
       const cache = await caches.open(CACHE_NAME);
       const key = asset ? request : url.pathname;
       if (asset) {
-        const hit = await cache.match(key);
+        const hit = await cache.match(key, {
+          ignoreSearch: url.pathname.startsWith("/_next/static/chunks/"),
+        });
         if (hit) return hit;
       }
       try {

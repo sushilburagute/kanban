@@ -5,6 +5,16 @@ import { join } from "node:path";
 import test from "node:test";
 import { writePrecacheManifest } from "../scripts/precache";
 
+test("missing compiler chunks replace stale URLs with the runtime discovery fallback", async (t) => {
+  const projectDir = await mkdtemp(join(tmpdir(), "kanban-precache-"));
+  t.after(() => rm(projectDir, { recursive: true, force: true }));
+  await mkdir(join(projectDir, "public"));
+  const manifest = join(projectDir, "public", "offline-assets.json");
+  await writeFile(manifest, '["/_next/static/chunks/stale.js"]');
+  await writePrecacheManifest({ projectDir, distDir: join(projectDir, ".next") });
+  assert.deepEqual(JSON.parse(await readFile(manifest, "utf8")), []);
+});
+
 test("offline manifest follows the compiler output directory and includes lazy chunks", async (t) => {
   const projectDir = await mkdtemp(join(tmpdir(), "kanban-precache-"));
   t.after(() => rm(projectDir, { recursive: true, force: true }));

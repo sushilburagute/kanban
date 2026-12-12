@@ -27,6 +27,9 @@ test("installed shell works offline including the card editor", async ({
   await expect(page.getByText("Take the quick tour", { exact: true }).first()).toBeVisible();
   await page.getByText("Take the quick tour", { exact: true }).first().click();
   await page.locator("#task-title").fill("Offline edit");
+  await page.locator("#task-description").fill("**Offline preview**");
+  await page.getByRole("button", { name: "Preview Markdown" }).click();
+  await expect(page.getByRole("dialog").locator("strong")).toContainText("Offline preview");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Offline edit", { exact: true })).toBeVisible();
   await page.reload();

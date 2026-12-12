@@ -36,7 +36,7 @@ JSON v1 validation rejects malformed workspace replacements. CSV and Markdown ad
 
 ## Offline and performance
 
-The production build generates `public/offline-assets.json` from browser chunks. A versioned service worker caches page shells, artwork, fonts and editor chunks. Offline board URLs can reuse the boards shell and select an ID from the path. The update prompt lets users finish edits before activation. The first installation requires connectivity.
+The production build generates `public/offline-assets.json` from browser chunks. If the build adapter does not expose the chunk directory, the manifest is empty and the service worker follows lazy chunk references in the cached Turbopack scripts during installation. A versioned service worker caches page shells, artwork, fonts and editor chunks. Offline board URLs can reuse the boards shell and select an ID from the path. The update prompt lets users finish edits before activation. The first installation requires connectivity.
 
 Cards load on demand per board. Cross-board views request all boards. Columns mount 40 cards at a time and search the full dataset. `pnpm bench` imports 1,000 cards and measures reload, search and pointer drag on a disposable board. `pnpm perf` runs Lighthouse against the landing page. Local reports go to `performance-results/`. [Performance checks](RUM-WEB-VITALS.md) describes limits and budgets. Lab measurements cannot establish field INP or device battery use.
 
