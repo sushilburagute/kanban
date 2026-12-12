@@ -1,103 +1,23 @@
-# RUM + Web Vitals Capture Plan
+# Performance checks
 
-## Goals
-- Measure **LCP**, **INP**, and **CLS** on every route transition.
-- Send metrics to both Google Analytics (for directional dashboards) and a lightweight first-party endpoint for long-term storage/alerting.
-- Annotate samples with board/task context (e.g., task count) without sending PII.
+Run a production build on loopback. Set `BASE_URL` to that URL, then run `yarn bench` and `yarn perf` separately on an idle machine. Reports are written under `performance-results/` and uploaded by the checks workflow.
 
-## Instrumentation Snippet
+## What the tests measure
 
-Add the following Next.js entrypoint (e.g., `src/app/rum-client.ts`) and import it from `src/app/layout.tsx` on the client. It leverages the built-in `reportWebVitals` hook plus GA’s `gtag`.
+| Signal | Product goal | Automated check |
+| --- | --- | --- |
+| Landing JavaScript | 150,000 bytes or less | Sum of Lighthouse script transfer sizes |
+| Largest contentful paint | Under 1.5 seconds | Lighthouse regression ceiling of 2.5 seconds |
+| Cumulative layout shift | Under 0.05 | Lighthouse ceiling of 0.05 |
+| Interaction to next paint | Under 150 ms | No field collection |
+| Board load | Responsive at 1,000 cards | Reload to first card under 5 seconds with fewer than 300 mounted |
+| Search | Find cards outside the mounted window | Five queries, each under 1.5 seconds including automation |
+| Drag | 60 FPS | RequestAnimationFrame cadence during a cross-column move, with placement checked |
 
-```ts
-// src/app/rum-client.ts
-import type { NextWebVitalsMetric } from "next/app";
-import { onCLS, onINP, onLCP } from "web-vitals";
+Lighthouse also gates minimum scores of 90 for performance and 95 for accessibility. Axe scans selected rendered routes in Chromium. Neither check proves complete accessibility.
 
-type RumMetric = NextWebVitalsMetric & {
-  boardCount?: number;
-  taskCount?: number;
-};
+## Interpreting results
 
-const VITALS: Array<(cb: (metric: RumMetric) => void) => void> = [onLCP, onINP, onCLS];
+Compare repeated trials on the same browser, machine and power profile. A long automation sample can include scheduling delays. Examine the trace and repro on an otherwise idle machine before changing the rendering strategy. The board benchmark uses reduced motion. It does not model scrolling a fully expanded board, a physical touchscreen or a low-memory phone.
 
-export function initWebVitals(getContext?: () => { boardCount?: number; taskCount?: number }) {
-  const sink = async (metric: RumMetric) => {
-    const context = getContext?.() ?? {};
-    const payload: RumMetric = { ...metric, ...context };
-
-    if (typeof window !== "undefined" && window.gtag) {
-      window.gtag("event", metric.name, {
-        value: metric.value,
-        event_category: "Web Vitals",
-        event_label: metric.label,
-        metric_id: metric.id,
-        board_count: context.boardCount,
-        task_count: context.taskCount,
-      });
-    }
-
-    await fetch("/api/rum", {
-      method: "POST",
-      keepalive: true,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-  };
-
-  VITALS.forEach((subscribe) =>
-    subscribe((metric) => {
-      void sink(metric as RumMetric);
-    })
-  );
-}
-```
-
-Wire it up inside a client component (e.g., `ResponsiveSidebarTrigger` or a new `MetricsBootstrapper`) to pass contextual counts from `useBoards`.
-
-```tsx
-"use client";
-import { useEffect } from "react";
-import { initWebVitals } from "@/app/rum-client";
-import { useBoards } from "@/components/contexts/BoardsProvider";
-
-export function RumBridge() {
-  const { boards } = useBoards();
-
-  useEffect(() => {
-    initWebVitals(() => ({
-      boardCount: boards.length,
-      taskCount: undefined, // could be derived from stats cache later
-    }));
-  }, [boards.length]);
-
-  return null;
-}
-```
-
-## Payload Schema
-
-| Field        | Type    | Notes                                        |
-|--------------|---------|----------------------------------------------|
-| `id`         | string  | Unique metric sample ID from Next.js         |
-| `name`       | enum    | `LCP`, `INP`, `CLS`                          |
-| `value`      | number  | Raw value (ms for LCP/INP, unitless for CLS) |
-| `label`      | string  | `web-vital` / `custom`                       |
-| `delta`      | number  | Difference since last report                 |
-| `startTime`  | number  | When the metric was observed                 |
-| `boardCount` | number? | Optional context for segmentation            |
-| `taskCount`  | number? | Future: attach board size buckets            |
-| `path`       | string  | Add server-side in `/api/rum`                |
-
-## Thresholds & Playbook
-
-| Metric | Target      | Degradation Response                                       |
-|--------|-------------|-------------------------------------------------------------|
-| LCP    | < 2.5 s P75 | Audit hero images, prefetch board data, reduce blocking JS.|
-| INP    | < 200 ms    | Instrument drag/drop handlers, memoize props, throttle writes. |
-| CLS    | < 0.1       | Lock skeleton heights, avoid font reflows, preload icons.  |
-
-Escalate when any metric exceeds threshold for 3 consecutive deploys:
-1. Review `/api/rum` logs + GA segments to isolate board size/device.
-2. Capture Chrome traces on representative hardware.
-3. Create perf bug with reproduction + suspected component.
+There is no remote RUM collector. The optional local action counter records totals only. Search timings and drag cadence are lab signals and cannot be reported as observed field INP.

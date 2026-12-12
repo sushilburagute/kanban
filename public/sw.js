@@ -1,63 +1,88 @@
-/* Minimal offline shell for the local-first kanban app. */
-const CACHE_NAME = "kanban-shell-v3";
-const ARTWORK = ["/route.svg", "/pass.svg", "/camp.svg"];
-const SHELL_URLS = ["/", "/boards", ...ARTWORK];
+/* The registration URL carries the build identifier. Do not evict the
+   active version until the next worker has installed successfully. */
+const VERSION = new URL(self.location.href).searchParams.get("v") || "dev";
+const CACHE_NAME = "kanban-shell-" + VERSION;
+const ARTWORK = [
+  "/route.svg",
+  "/pass.svg",
+  "/camp.svg",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+];
+const PAGES = ["/", "/boards", "/settings", "/stats", "/today", "/calendar", "/history"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) => cache.addAll(SHELL_URLS))
-      .then(() => self.skipWaiting())
+    (async () => {
+      const cache = await caches.open(CACHE_NAME);
+      const assets = new Set(ARTWORK);
+      await Promise.all(
+        PAGES.map(async (path) => {
+          const response = await fetch(path, { cache: "reload" });
+          if (!response.ok) throw Error("Unavailable offline page " + path);
+          const html = await response.clone().text();
+          for (const match of html.matchAll(
+            /(?:src|href)="(\/_next\/static\/[^"]+\.(?:js|css|woff2)(?:\?[^"]*)?)"/g
+          )) {
+            assets.add(match[1]);
+          }
+          await cache.put(path, response);
+        })
+      );
+      const manifest = await fetch("/offline-assets.json", { cache: "reload" });
+      if (manifest.ok) {
+        for (const file of await manifest.json()) {
+          if (file.startsWith("/_next/static/chunks/")) assets.add(file);
+        }
+      }
+      await cache.addAll([...assets]);
+    })()
   );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data === "ACTIVATE") event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(keys.filter((key) => key.startsWith("kanban-shell-") && key !== CACHE_NAME).map((key) => caches.delete(key)))
-      )
-      .then(() => self.clients.claim())
+    (async () => {
+      for (const key of await caches.keys()) {
+        if (key.startsWith("kanban-shell-") && key !== CACHE_NAME) await caches.delete(key);
+      }
+      await self.clients.claim();
+    })()
   );
 });
 
 self.addEventListener("fetch", (event) => {
-  const { request } = event;
-  if (request.method !== "GET") return;
-
+  const request = event.request;
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
-
-  // Immutable build assets: cache-first.
-  if (url.pathname.startsWith("/_next/static/") || ARTWORK.includes(url.pathname)) {
-    event.respondWith(
-      caches.open(CACHE_NAME).then(async (cache) => {
-        const cached = await cache.match(request);
-        if (cached) return cached;
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
+  const asset = url.pathname.startsWith("/_next/static/") || ARTWORK.includes(url.pathname);
+  const navigation =
+    request.mode === "navigate" &&
+    (PAGES.includes(url.pathname) || /^\/boards\/[\w-]+$/.test(url.pathname));
+  if (!asset && !navigation) return;
+  event.respondWith(
+    (async () => {
+      const cache = await caches.open(CACHE_NAME);
+      const key = asset ? request : url.pathname;
+      if (asset) {
+        const hit = await cache.match(key);
+        if (hit) return hit;
+      }
+      try {
         const response = await fetch(request);
-        if (response.ok) cache.put(request, response.clone());
+        if (response.ok) await cache.put(key, response.clone()).catch(() => {});
         return response;
-      })
-    );
-    return;
-  }
-
-  // Navigations: network-first, fall back to the cached shell offline.
-  if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (!response.ok) return response;
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          return response;
-        })
-        .catch(async () => {
-          const cached = await caches.match(request);
-          return cached ?? caches.match("/boards");
-        })
-    );
-  }
+      } catch {
+        return (
+          (await cache.match(key)) ||
+          (navigation && (await cache.match("/boards"))) ||
+          Response.error()
+        );
+      }
+    })()
+  );
 });

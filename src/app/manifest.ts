@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Kanban",
     short_name: "Kanban",
-    description: "A local-first kanban board. No sign-in, no sync, no noise.",
+    description: "A local-first kanban board. Plan your day without an account.",
     start_url: "/boards",
     display: "standalone",
     background_color: "#f3f7f3",

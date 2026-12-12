@@ -11,7 +11,7 @@ export function ThemeToggle() {
   const handleToggle = React.useCallback(() => {
     const next = resolvedTheme === "light" ? "dark" : "light";
     setTheme(next);
-    trackEvent("theme_toggle", { theme: next });
+    trackEvent("theme_toggle");
   }, [setTheme, resolvedTheme]);
 
   return (

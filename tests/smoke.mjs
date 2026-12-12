@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
 const baseURL = process.env.BASE_URL || "http://localhost:3000";
-const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "chrome" });
+const browser = await chromium.launch({
+  channel: process.env.BROWSER_CHANNEL || (process.env.CI ? undefined : "chrome"),
+});
 try {
   const errors = [];
   for (const width of [1440, 390, 320]) {
@@ -14,17 +16,22 @@ try {
     });
     page.setDefaultTimeout(8000);
     page.on("pageerror", (error) => errors.push(error.message));
-    await page.route("**/*", route => new URL(route.request().url()).origin === new URL(baseURL).origin
-      ? route.continue() : route.abort());
+    await page.route("**/*", (route) =>
+      new URL(route.request().url()).origin === new URL(baseURL).origin
+        ? route.continue()
+        : route.abort()
+    );
     if (width === 320) await page.addInitScript(() => localStorage.setItem("theme", "dark"));
     await page.goto("/");
     await page.evaluate(() => document.fonts.ready);
-    if (process.env.SCREENSHOTS) await page.screenshot({ path: ".next/home-" + width + ".png", fullPage: true });
+    if (process.env.SCREENSHOTS)
+      await page.screenshot({ path: ".next/home-" + width + ".png", fullPage: true });
     const info = await page.evaluate(async () => ({
       width: document.documentElement.scrollWidth,
       databases: (await indexedDB.databases()).length,
-      scriptBytes: performance.getEntriesByType("resource")
-        .filter(entry => entry.name.includes("/_next/") && entry.name.endsWith(".js"))
+      scriptBytes: performance
+        .getEntriesByType("resource")
+        .filter((entry) => entry.name.includes("/_next/") && entry.name.endsWith(".js"))
         .reduce((sum, entry) => sum + entry.encodedBodySize, 0),
     }));
     console.log(info);
@@ -39,14 +46,21 @@ try {
     await page.getByText("Scout the pass \u00b7 To do").waitFor();
     await page.getByRole("button", { name: "Toggle theme" }).click();
     await page.locator(width === 320 ? "html.light" : "html.dark").waitFor();
-    if (process.env.SCREENSHOTS) await page.screenshot({ path: ".next/alternate-" + width + ".png", fullPage: true });
+    if (process.env.SCREENSHOTS)
+      await page.screenshot({ path: ".next/alternate-" + width + ".png", fullPage: true });
     if (width === 320) {
-      await page.addInitScript(() => Object.defineProperty(window, "indexedDB", { value: undefined }));
+      await page.addInitScript(() =>
+        Object.defineProperty(window, "indexedDB", { value: undefined })
+      );
       await page.goto("/boards");
       await page.getByText("Cannot read this workspace").waitFor();
     } else {
       await page.getByRole("link", { name: "Open my boards" }).click();
-      await page.getByRole("main").getByRole("button", { name: /create/i }).first().click();
+      await page
+        .getByRole("main")
+        .getByRole("button", { name: /create/i })
+        .first()
+        .click();
       await page.locator("#board-name").fill("Smoke board");
       await page.locator("#board-seed").check();
       await page.getByRole("dialog").getByRole("button", { name: "Create board" }).click();

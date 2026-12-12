@@ -25,7 +25,10 @@ test("legacy columns and repeated starter IDs on separate boards survive restore
   const exported = await exportWorkspace();
   assert.deepEqual(parseWorkspaceExport(exported), data);
   await importWorkspace(parseWorkspaceExport(backup));
-  assert.deepEqual((await readBoards()).map(({ id }) => id), ["first"]);
+  assert.deepEqual(
+    (await readBoards()).map(({ id }) => id),
+    ["first"]
+  );
 });
 
 test("invalid data cannot silently turn a restore into a partial replacement", () => {
@@ -39,6 +42,12 @@ test("invalid data cannot silently turn a restore into a partial replacement", (
     { id: "../stats" },
     { tasks: undefined },
     { columns: [] },
+    { accent: "not-a-color" },
+    { columns: [{ ...column, wipLimit: 0 }] },
+    { tasks: [{ ...card, recurrence: "invalid" }] },
+    { tasks: [{ ...card, subtasks: [null] }] },
+    { tasks: [{ ...card, transitions: [{ columnId: "Done", at: "invalid", done: true }] }] },
+    { tasks: [{ ...card, archivedAt: "invalid" }] },
     { columns: [column, column] },
     { columns: [column, null] },
     { tasks: [card, null] },

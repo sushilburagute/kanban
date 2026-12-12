@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useSortable } from "@dnd-kit/sortable";
-import { CalendarClock, GripVertical } from "lucide-react";
+import { CalendarClock, GripVertical, ListChecks, Pencil, Repeat2 } from "lucide-react";
 
 import { PRIORITY_DOT, PRIORITY_FILL, PRIORITY_HEIGHT } from "@/lib/priority";
 import { toDateInputValue } from "@/lib/kanban";
@@ -25,7 +25,13 @@ const dueFormatter = new Intl.DateTimeFormat(undefined, {
 function PrioritySpine({ priority }: { priority: TaskPriority }) {
   return (
     <span aria-hidden className="absolute inset-y-2.5 left-1.5 w-[3px]">
-      <span className={cn("block w-full rounded-[1px]", PRIORITY_HEIGHT[priority], PRIORITY_FILL[priority])} />
+      <span
+        className={cn(
+          "block w-full rounded-[1px]",
+          PRIORITY_HEIGHT[priority],
+          PRIORITY_FILL[priority]
+        )}
+      />
     </span>
   );
 }
@@ -39,16 +45,18 @@ type KanbanTaskCardProps = {
   developIndex?: number;
   /** Re-develops this card once after it lands in a new column. */
   justMoved?: boolean;
+  onQuickRename: (task: KanbanTask, title: string) => void;
   onSelect?: (task: KanbanTask) => void;
 };
 
-export function KanbanTaskCard({
+export const KanbanTaskCard = React.memo(function KanbanTaskCard({
   task,
   isDone,
   dragDisabled,
   developIndex = 0,
   justMoved,
   onSelect,
+  onQuickRename,
 }: KanbanTaskCardProps) {
   const {
     attributes,
@@ -78,22 +86,13 @@ export function KanbanTaskCard({
     [transform, transition, developIndex, justMoved]
   );
 
-  const handleSelect = React.useCallback(() => {
-    onSelect?.(task);
-  }, [onSelect, task]);
-
-  const handleKeyDown = React.useCallback(
-    (event: React.KeyboardEvent<HTMLElement>) => {
-      if (event.target !== event.currentTarget) return;
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        onSelect?.(task);
-      }
-    },
-    [onSelect, task]
-  );
-
+  const [editing, setEditing] = React.useState<KanbanTask | null>(null);
+  const [draft, setDraft] = React.useState("");
   const today = React.useContext(TodayContext);
+  const untouchedDays =
+    !isDone && today
+      ? Math.floor((Date.parse(today) - Date.parse(toDateInputValue(task.updatedAt))) / 86400000)
+      : 0;
   const due = React.useMemo(() => {
     const day = toDateInputValue(task.dueDate);
     if (!day) return null;
@@ -105,46 +104,94 @@ export function KanbanTaskCard({
       ref={setNodeRef}
       style={style}
       className={cn(
-        "develop group relative rounded-md border bg-card py-3 pl-4 pr-3 shadow-xs transition-shadow",
+        "group relative rounded-xl border bg-card py-3 pl-4 pr-3 shadow-xs transition-shadow [overflow-wrap:anywhere]",
+        (developIndex < 8 || justMoved) && "develop",
         !dragDisabled && "cursor-grab",
         "hover:border-input hover:shadow-sm",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         isDragging && "opacity-40"
       )}
-      tabIndex={onSelect ? 0 : -1}
-      role={onSelect ? "button" : undefined}
-      onClick={handleSelect}
-      onKeyDown={handleKeyDown}
-      onPointerDown={
-        dragDisabled
-          ? undefined
-          : (listeners?.onPointerDown as React.PointerEventHandler<HTMLElement> | undefined)
-      }
     >
       <PrioritySpine priority={task.priority} />
 
-      <div className="flex items-start justify-between gap-2">
-        <h3
-          className={cn(
-            "text-sm font-semibold leading-snug text-foreground",
-            isDone && "text-muted-foreground line-through decoration-border"
-          )}
+      {editing ? (
+        <form
+          className="flex items-center gap-1"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const title = draft.trim();
+            if (!title) return;
+            if (title !== editing.title) onQuickRename(editing, title);
+            setEditing(null);
+          }}
         >
-          {task.title}
-        </h3>
-        <button
-          type="button"
-          ref={setActivatorNodeRef}
-          {...listeners}
-          {...attributes}
-          disabled={dragDisabled}
-          onClick={(event) => event.stopPropagation()}
-          className="-mr-1 -mt-1 rounded p-1 text-muted-foreground/40 opacity-0 transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100 disabled:hidden"
-          aria-label={`Drag ${task.title}`}
-        >
-          <GripVertical className="h-4 w-4" aria-hidden="true" />
-        </button>
-      </div>
+          <input
+            autoFocus
+            aria-label="Edit card title"
+            value={draft}
+            className="min-w-0 flex-1 rounded border p-1 text-sm"
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setEditing(null);
+            }}
+          />
+          <button type="submit" className="p-1 text-xs font-medium text-brand">
+            Save
+          </button>
+          <button type="button" className="p-1 text-xs" onClick={() => setEditing(null)}>
+            Cancel
+          </button>
+        </form>
+      ) : (
+        <div className="flex items-start gap-1">
+          <h3 className="min-w-0 flex-1">
+            <button
+              type="button"
+              aria-keyshortcuts="E"
+              className={cn(
+                "w-full text-left text-sm font-semibold leading-snug text-foreground after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring",
+                !dragDisabled && "cursor-grab",
+                isDone && "text-muted-foreground line-through decoration-border"
+              )}
+              onClick={() => onSelect?.(task)}
+              onKeyDown={(event) => {
+                if (event.key === "e" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+                  event.preventDefault();
+                  onSelect?.(task);
+                }
+              }}
+              onPointerDown={(event) => {
+                if (!dragDisabled && event.pointerType === "mouse")
+                  listeners?.onPointerDown?.(event);
+              }}
+            >
+              {task.title}
+            </button>
+          </h3>
+          <button
+            type="button"
+            className="relative -mt-1 rounded p-1.5 text-muted-foreground hover:bg-accent"
+            aria-label={`Rename ${task.title}`}
+            onClick={() => {
+              setEditing(task);
+              setDraft(task.title);
+            }}
+          >
+            <Pencil className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            ref={setActivatorNodeRef}
+            {...listeners}
+            {...attributes}
+            disabled={dragDisabled}
+            className="relative -mr-1 -mt-1 cursor-grab touch-none rounded p-1.5 text-muted-foreground hover:bg-accent disabled:hidden"
+            aria-label={`Drag ${task.title}`}
+          >
+            <GripVertical className="size-4" />
+          </button>
+        </div>
+      )}
 
       {task.description ? (
         <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
@@ -172,15 +219,35 @@ export function KanbanTaskCard({
           </span>
         ) : null}
 
+        {untouchedDays >= 7 && (
+          <span
+            title="Days since the last edit"
+            className="rounded bg-secondary px-1.5 py-0.5 text-secondary-foreground"
+          >
+            Idle {untouchedDays}d
+          </span>
+        )}
+        {task.recurrence && (
+          <span className="inline-flex items-center gap-1">
+            <Repeat2 className="size-3" />
+            {task.recurrence}
+          </span>
+        )}
+        {!!task.subtasks?.length && (
+          <span className="inline-flex items-center gap-1">
+            <ListChecks className="size-3" />
+            {task.subtasks.filter((step) => step.done).length}/{task.subtasks.length}
+          </span>
+        )}
         {task.labels.map((label) => (
-          <span key={label} className="text-muted-foreground/80">
+          <span key={label} className="text-muted-foreground">
             #{label}
           </span>
         ))}
       </div>
     </article>
   );
-}
+});
 
 /** Static clone rendered inside the DragOverlay while a card is being dragged. */
 export function TaskCardGhost({ task }: { task: KanbanTask }) {

@@ -4,11 +4,10 @@ import "@fontsource/ibm-plex-mono/latin-400.css";
 import "./globals.css";
 import { ThemeProvider } from "@/components/contexts/ThemeProvider";
 import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistration";
-import { GoogleAnalytics } from "@next/third-parties/google";
 
 export const metadata: Metadata = {
   title: "Kanban | Personal project boards",
-  description: "A local-first kanban board. No sign-in, no sync, no noise.",
+  description: "A local-first kanban board. Plan your day and keep your work in this browser.",
   applicationName: "Kanban",
   appleWebApp: {
     capable: true,
@@ -27,10 +26,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html
-      lang="en"
-      suppressHydrationWarning
-    >
+    <html lang="en" suppressHydrationWarning>
       <body className="antialiased">
         <ThemeProvider
           attribute="class"
@@ -41,7 +37,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           {children}
         </ThemeProvider>
         <ServiceWorkerRegistration />
-        <GoogleAnalytics gaId="G-ZW5YN6VN7L" />
       </body>
     </html>
   );

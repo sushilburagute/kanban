@@ -41,7 +41,8 @@
   --priority-low: #488971;
 }
 
-:root, .dark {
+:root,
+.dark {
   --card-foreground: var(--foreground);
   --popover-foreground: var(--foreground);
   --primary: var(--foreground);
@@ -139,35 +140,30 @@
   text-transform: uppercase;
 }
 
-/*
-  Cards develop — a print coming up in the tray. Used on board load
-  (staggered down each column) and once more when a card is dropped into a
-  new column. Nothing else in the app animates.
-*/
 @keyframes develop {
   from {
     opacity: 0;
-    filter: blur(4px);
+    translate: 0 3px;
   }
   to {
     opacity: 1;
-    /* Deliberately no `filter` here. Lightning CSS minifies `blur(0)` to the
-       invalid `blur()`; omitting the property lets the blur interpolate back
-       to the element's own `none`, which is equivalent and can't be mangled. */
+    translate: none;
   }
 }
-
 @utility develop {
-  animation: develop var(--develop-duration, 320ms) ease-out both;
+  animation: develop var(--develop-duration, 200ms) ease-out both;
 }
 
-/*
-  Unlayered, so it beats the utilities layer regardless of source order.
-  Reduced motion is a requirement here, not a nicety — the effect is a
-  full-card blur.
-*/
 @media (prefers-reduced-motion: reduce) {
   .develop {
     animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [role="dialog"],
+  [class~="bg-overlay/70"] {
+    animation: none !important;
+    transition: none !important;
   }
 }

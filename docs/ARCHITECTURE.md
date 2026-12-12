@@ -1,48 +1,43 @@
 # Kanban architecture
 
-Next.js 16 App Router serves a React 19 interface. Tailwind CSS 4 and Radix primitives style the workspace. Zustand holds the active session. IndexedDB persists boards and cards in the browser.
+Next.js 16 App Router serves React 19. The landing route hydrates the illustrated demo independently. Workspace routes share a sidebar, command launcher, save status, recovery scheduler and Zustand store.
 
 ```mermaid
 flowchart LR
-    Root[Root layout] --> Home[Home and sample card]
-    Root --> Shell[Workspace layout]
-    Shell --> Boards[Boards]
-    Shell --> Stats[Stats]
-    Shell --> Settings[Settings]
-    Boards <--> Store[Zustand]
-    Stats --> Store
-    Settings --> Store
-    Store <--> DB[(IndexedDB)]
-    Settings <-->|Backup| File[JSON file]
-    Root --> GA[Google Analytics]
+    Boards --> Store[Zustand command queue]
+    Views[Today, Calendar, Stats] --> Store
+    Store --> Transaction[Check revision and write changes]
+    Transaction --> DB[(IndexedDB v3)]
+    Transaction --> Notify[BroadcastChannel]
+    Notify --> Tabs[Other tabs refresh]
+    DB --> Export[Consistent read]
+    Export --> Files[JSON, CSV, Markdown]
+    Files --> Validate[Validate and confirm]
+    Validate --> Store
 ```
 
-## Route boundaries
+## Storage and conflict handling
 
-| Route | Initial work |
-| --- | --- |
-| `/` | Render the landing page and hydrate the CSS 3D demo. Updating the sample cards updates component state only. |
-| `/boards` | Read board metadata. Open the first board or show the creation prompt. |
-| `/boards/[boardId]` | Load that board’s cards on demand. Apply filters before rendering the sortable lanes. |
-| `/stats` | Request all boards’ cards and derive per-column totals and completion. |
-| `/settings` | Manage appearance, JSON backup, replacement and reset. |
+The `kanban-board` upgrade copies prior per-board arrays and the legacy welcome board into individual cards inside the version-change transaction. Failed migration aborts the upgrade. Close older tabs if the upgrade is blocked.
 
-The root layout owns fonts, theme, analytics and production service worker registration. The `src/app/(workspace)` route group adds the sidebar and toasts without changing public URLs. Keeping the demo outside this layout avoids a workspace read on the landing page.
+| Store | Key | Use |
+| --- | --- | --- |
+| boards | id | Columns, WIP limits, icons, accents |
+| cards | [boardId, id] | Card data, subtasks, recurrence and transitions. Indexes by board and column/order |
+| metadata | revision | Monotonic workspace revision shared by all tabs |
 
-## Data flow
+The store serializes commands. A write compares the expected revision and commits changed records plus the incremented revision in one transaction. State is published after commit. A concurrent card creation can replay once. Conflicting edits trigger refresh and a warning. A failed retryable edit leaves the committed state visible and exposes Retry. Browser notifications use BroadcastChannel with storage-event fallback and a focus refresh. Cross-tab refresh clears stale undo history.
 
-1. `src/hooks/use-workspace.ts` triggers hydration. Components subscribe to selected fields in `src/store/workspace.ts`.
-2. A board edit calls a store action. Most edits update memory immediately and save asynchronously. A save warning means the latest change may disappear on reload.
-3. `src/lib/storage.ts` opens database `kanban-board` version 2. The `boards` store holds metadata and column definitions keyed by board ID. The `tasks` store holds one array per board ID. Moving a card rewrites that array.
-4. Settings exports persisted data. Restore validates the input before confirmation, then clears and repopulates both stores in a single transaction. The store replaces its in-memory snapshot after commit. If the transaction aborts, IndexedDB rolls back the replacement.
+Undo/redo and History use immutable snapshots in memory, capped at 30 entries per board. Card transitions persist separately on each card. Stats derives seven calendar days of completions from recorded transitions and excludes unfinished visits from average durations. Legacy records lack complete transition history. Archived cards are excluded from the active agenda.
 
-Each column has a `countsAsDone` flag. Completion follows that flag even when a user renames or reorders columns. Filtering disables card dragging so a partial view cannot reorder hidden cards.
+## Files and recovery
 
-## Limits and diagnostics
+JSON v1 validation rejects malformed workspace replacements. CSV and Markdown add new boards with fresh IDs. The revision captured during review guards the final write. Local daily snapshots use the separate `kanban-recovery` database, with one snapshot per UTC date. The scheduler checks on entry and hourly while open. File sync keeps the selected file handle only in Settings, checks contents before writing, and cannot prevent external edits between comparison and close. Shared-folder transport belongs to the user.
 
-- **Storage** is scoped to one origin and browser profile. Avoid editing the same board in multiple tabs. Each tab has its own in-memory snapshot.
-- **Offline access** depends on cached assets. In production, `public/sw.js` precaches the shell, caches static assets on demand and tries the network first for navigations. Test offline behavior after loading the relevant routes online.
-- **Analytics** uses Google Analytics in the root layout. `src/lib/analytics.ts` skips custom events when `gtag` is unavailable. Calls in the store, sidebar and Settings include action names and metadata such as identifiers, board name length, priority and counts. Imported identifiers may originate outside the app. The [Web Vitals plan](RUM-WEB-VITALS.md) describes proposed collection.
-- **Verification** uses `yarn verify` and `yarn build`. Browser checks should cover keyboard interaction, reduced motion, reload persistence and recovery from a rejected import.
+## Offline and performance
 
-Earlier design documents and decision records describe the original implementation. Use this page for the current runtime.
+The production build generates `public/offline-assets.json` from browser chunks. A versioned service worker caches page shells, artwork, fonts and editor chunks. Offline board URLs can reuse the boards shell and select an ID from the path. The update prompt lets users finish edits before activation. The first installation requires connectivity.
+
+Cards load on demand per board. Cross-board views request all boards. Columns mount 40 cards at a time and search the full dataset. `yarn bench` imports 1,000 cards and measures reload, search and pointer drag on a disposable board. `yarn perf` runs Lighthouse against the landing page. Local reports go to `performance-results/`. [Performance checks](RUM-WEB-VITALS.md) describes limits and budgets. Lab measurements cannot establish field INP or device battery use.
+
+Earlier design notes are historical. This file describes the current implementation.

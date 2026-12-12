@@ -5,35 +5,23 @@ import * as React from "react";
 import { BoardCard } from "@/components/stats/BoardCard";
 import { MetricCard } from "@/components/stats/MetricCard";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useWorkspaceHydration } from "@/hooks/use-workspace";
-import { useWorkspaceStore } from "@/store/workspace";
+import { useAllBoards, useToday } from "@/hooks/use-overview";
+import { summarizeFlow } from "@/lib/workspace-overview";
+import { Flow } from "@/components/stats/Flow";
 import { formatTimeDistance } from "@/lib/utils";
 import type { BoardSnapshot } from "@/types/kanban";
 
 export default function StatsPage() {
-  const hydrated = useWorkspaceHydration();
-  const boards = useWorkspaceStore((state) => state.boards);
-  const tasksByBoard = useWorkspaceStore((state) => state.tasksByBoard);
-
-  const [tasksReady, setTasksReady] = React.useState(false);
-
-  React.useEffect(() => {
-    if (!hydrated) return;
-    let active = true;
-    void useWorkspaceStore
-      .getState()
-      .loadAllTasks()
-      .finally(() => {
-        if (active) setTasksReady(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [hydrated, boards]);
+  const { boards, tasks: tasksByBoard, ready: isReady } = useAllBoards();
+  const today = useToday();
+  const flow = React.useMemo(
+    () => summarizeFlow(boards, tasksByBoard, today),
+    [boards, tasksByBoard, today]
+  );
 
   const snapshots = React.useMemo<BoardSnapshot[]>(() => {
     return boards.map((board) => {
-      const tasks = tasksByBoard[board.id] ?? [];
+      const tasks = (tasksByBoard[board.id] ?? []).filter((task) => !task.archivedAt);
       const doneColumns = new Set(
         board.columns.filter((column) => column.countsAsDone).map((column) => column.id)
       );
@@ -53,7 +41,8 @@ export default function StatsPage() {
         if (
           !doneColumns.has(task.columnId) &&
           task.dueDate &&
-          (!upcomingDueDate || new Date(task.dueDate).getTime() < new Date(upcomingDueDate).getTime())
+          (!upcomingDueDate ||
+            new Date(task.dueDate).getTime() < new Date(upcomingDueDate).getTime())
         ) {
           upcomingDueDate = task.dueDate;
         }
@@ -97,23 +86,21 @@ export default function StatsPage() {
     };
   }, [snapshots]);
 
-  const isReady = hydrated && tasksReady;
   const lastUpdatedLabel = aggregate.lastUpdatedAt
     ? formatTimeDistance(new Date(aggregate.lastUpdatedAt))
     : "—";
 
   return (
-    <main className="min-h-screen w-full bg-background px-4 py-10 text-foreground sm:px-6 lg:px-8">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-8">
+    <main className="w-full bg-background px-4 py-10 text-foreground sm:px-6 lg:px-8">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
         <header className="space-y-1.5">
-          <p className="eyebrow text-muted-foreground">Workspace</p>
-          <h1 className="text-3xl font-bold tracking-tight">Stats</h1>
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Stats</h1>
           <p className="max-w-2xl text-sm text-muted-foreground">
-            How work is flowing across your boards, straight from the data on this device.
+            Current totals exclude archived cards. Trends include their recorded activity.
           </p>
         </header>
 
-        <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <MetricCard label="Boards" value={isReady ? aggregate.totalBoards.toString() : "…"} />
           <MetricCard
             label="Cards done"
@@ -124,14 +111,16 @@ export default function StatsPage() {
                 : undefined
             }
           />
-          <MetricCard label="In motion" value={isReady ? aggregate.inMotion.toString() : "…"} />
+          <MetricCard label="Open cards" value={isReady ? aggregate.inMotion.toString() : "…"} />
           <MetricCard label="Last activity" value={isReady ? lastUpdatedLabel : "…"} />
         </section>
+
+        {isReady && <Flow {...flow} />}
 
         <section className="space-y-3">
           <h2 className="eyebrow text-muted-foreground">Boards at a glance</h2>
 
-          <div className="grid gap-3 lg:grid-cols-2">
+          <div className="grid gap-3 xl:grid-cols-2">
             {!isReady
               ? Array.from({ length: 2 }).map((_, index) => (
                   <div key={index} className="rounded-lg border bg-card p-5">

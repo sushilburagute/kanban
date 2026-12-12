@@ -11,13 +11,20 @@ export type BoardFilter = {
 export const EMPTY_FILTER: BoardFilter = { query: "", priorities: [], label: null, due: "all" };
 
 export function isFilterActive(filter: BoardFilter) {
-  return !!filter.query.trim() || !!filter.priorities.length || filter.label !== null || filter.due !== "all";
+  return (
+    !!filter.query.trim() ||
+    !!filter.priorities.length ||
+    filter.label !== null ||
+    filter.due !== "all"
+  );
 }
 
 // Stored dates encode a calendar day at UTC midnight. Compare that day with
 // the user's local calendar, independent of the current hour or UTC offset.
 export function localDateKey(now: Date) {
-  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())).toISOString().slice(0, 10);
+  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))
+    .toISOString()
+    .slice(0, 10);
 }
 
 export function filterTasks(
@@ -37,7 +44,14 @@ export function filterTasks(
     if (filter.priorities.length && !filter.priorities.includes(task.priority)) return false;
     if (filter.label && !task.labels.includes(filter.label)) return false;
     if (query) {
-      const text = [task.title, task.description, ...task.labels].join(" ").toLowerCase();
+      const text = [
+        task.title,
+        task.description,
+        ...task.labels,
+        ...(task.subtasks?.map((step) => step.title) ?? []),
+      ]
+        .join(" ")
+        .toLowerCase();
       if (!text.includes(query)) return false;
     }
 
@@ -48,5 +62,32 @@ export function filterTasks(
     if (filter.due === "overdue") return day < today;
     if (filter.due === "today") return day === today;
     return day > today && day <= weekEnd;
+  });
+}
+
+export type SavedView = { name: string; filter: BoardFilter };
+
+export function parseSavedViews(raw: string | null): SavedView[] {
+  if (!raw) return [];
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(data)) return [];
+  return data.filter((view) => {
+    const filter = view?.filter;
+    return (
+      typeof view?.name === "string" &&
+      view.name.trim() &&
+      typeof filter?.query === "string" &&
+      Array.isArray(filter.priorities) &&
+      filter.priorities.every(
+        (value: unknown) => typeof value === "string" && ["low", "medium", "high"].includes(value)
+      ) &&
+      (filter.label === null || typeof filter.label === "string") &&
+      ["all", "overdue", "today", "week", "none"].includes(filter.due)
+    );
   });
 }

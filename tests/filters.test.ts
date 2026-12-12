@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { EMPTY_FILTER, filterTasks, isFilterActive, localDateKey, type BoardFilter } from "../src/lib/filters";
+import {
+  parseSavedViews,
+  EMPTY_FILTER,
+  filterTasks,
+  isFilterActive,
+  localDateKey,
+  type BoardFilter,
+} from "../src/lib/filters";
 import { createSeedTasks, fromDateInputValue } from "../src/lib/kanban";
 
 const [base] = createSeedTasks();
@@ -37,9 +44,37 @@ test("deadlines exclude completed columns and handle year boundaries", () => {
 
 test("date filters compose with search, priority and labels, and clear without reordering", () => {
   assert.equal(isFilterActive({ ...EMPTY_FILTER, due: "today" }), true);
-  assert.deepEqual(ids({ due: "today", query: " TOUR ", priorities: ["high"], label: "Guide" }), ["today"]);
+  assert.deepEqual(ids({ due: "today", query: " TOUR ", priorities: ["high"], label: "Guide" }), [
+    "today",
+  ]);
   assert.deepEqual(ids({ due: "today", priorities: ["low"] }), []);
   assert.deepEqual(ids({ due: "today", label: "Other" }), []);
   assert.equal(isFilterActive(EMPTY_FILTER), false);
   assert.equal(filterTasks(tasks, EMPTY_FILTER, done, today), tasks);
+});
+
+test("saved views reject malformed preferences while keeping usable views", () => {
+  const valid = {
+    name: "Due today",
+    filter: { query: "", label: null, due: "today", priorities: ["high"] },
+  };
+  assert.deepEqual(parseSavedViews(null), []);
+  assert.deepEqual(parseSavedViews("{"), []);
+  assert.deepEqual(
+    parseSavedViews(
+      JSON.stringify([
+        null,
+        valid,
+        { name: "bad", filter: { ...valid.filter, priorities: ["urgent"] } },
+      ])
+    ),
+    [valid]
+  );
+});
+
+test("checklist text participates in card search", () => {
+  const card = { ...base, subtasks: [{ id: "step", title: "Verify dates", done: false }] };
+  assert.deepEqual(filterTasks([card], { ...EMPTY_FILTER, query: "VERIFY DATES" }, done, today), [
+    card,
+  ]);
 });

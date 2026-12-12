@@ -28,6 +28,7 @@ export function ColumnDialog({ boardId, column, columnCount, onClose }: ColumnDi
   const deleteColumn = useWorkspaceStore((state) => state.deleteColumn);
 
   const [title, setTitle] = React.useState("");
+  const [limit, setLimit] = React.useState("");
   const [countsAsDone, setCountsAsDone] = React.useState(false);
   const [deleteMode, setDeleteMode] = React.useState<"move" | "delete">("move");
   const [confirmingDelete, setConfirmingDelete] = React.useState(false);
@@ -38,6 +39,7 @@ export function ColumnDialog({ boardId, column, columnCount, onClose }: ColumnDi
     setPrevColumn(column);
     if (column) {
       setTitle(column.title);
+      setLimit(column.wipLimit?.toString() ?? "");
       setCountsAsDone(column.countsAsDone);
       setDeleteMode("move");
       setConfirmingDelete(false);
@@ -53,7 +55,11 @@ export function ColumnDialog({ boardId, column, columnCount, onClose }: ColumnDi
     const trimmed = title.trim();
     if (!trimmed) return;
 
-    updateColumn(boardId, column.id, { title: trimmed, countsAsDone });
+    updateColumn(boardId, column.id, {
+      title: trimmed,
+      countsAsDone,
+      wipLimit: limit ? Number(limit) : undefined,
+    });
     onClose();
   };
 
@@ -65,7 +71,7 @@ export function ColumnDialog({ boardId, column, columnCount, onClose }: ColumnDi
 
   return (
     <Dialog open={!!column} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
+      <DialogContent className="max-h-[92dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Edit column</DialogTitle>
           <DialogDescription>
@@ -82,6 +88,22 @@ export function ColumnDialog({ boardId, column, columnCount, onClose }: ColumnDi
               autoFocus
               onChange={(event) => setTitle(event.target.value)}
             />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="column-limit">Work in progress limit</Label>
+            <Input
+              id="column-limit"
+              type="number"
+              min={1}
+              max={9999}
+              placeholder="Unlimited"
+              value={limit}
+              onChange={(event) => setLimit(event.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">
+              Warn when this column exceeds the limit. Cards can still move here.
+            </p>
           </div>
 
           <label
