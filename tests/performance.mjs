@@ -1,37 +1,21 @@
 import { chromium } from "playwright-core";
 import lighthouse from "lighthouse";
-import { mkdir, writeFile } from "node:fs/promises";
-import { spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { once } from "node:events";
 
 const url = process.env.BASE_URL || "http://127.0.0.1:3000";
 const dir = await mkdtemp(join(tmpdir(), "kanban-lh-"));
-const chrome = spawn(
-  chromium.executablePath(),
-  [
-    "--headless",
-    "--no-first-run",
-    "--disable-extensions",
-    "--remote-debugging-port=0",
-    "--user-data-dir=" + dir,
-  ],
-  { windowsHide: true }
-);
+let context;
 try {
-  const port = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(Error("Chrome startup timed out")), 20000);
-    chrome.stderr.on("data", (data) => {
-      const match = /DevTools listening on ws:\/\/[^:]+:(\d+)/.exec(data.toString());
-      if (match) {
-        clearTimeout(timer);
-        resolve(Number(match[1]));
-      }
-    });
-    chrome.on("error", reject);
+  // Playwright manages Chromium startup, early exits and process cleanup.
+  // The ephemeral port is local to this profile and avoids runner collisions.
+  context = await chromium.launchPersistentContext(dir, {
+    args: ["--remote-debugging-port=0"],
+    timeout: 20000,
   });
+  const endpoint = await readFile(join(dir, "DevToolsActivePort"), "utf8");
+  const port = Number(endpoint.split("\n")[0]);
   const { lhr, report } = await lighthouse(url, {
     port,
     output: "html",
@@ -62,10 +46,6 @@ try {
     throw Error("Landing page regression. See performance-results/lighthouse.html");
   }
 } finally {
-  if (chrome.exitCode === null && chrome.pid) {
-    const exited = once(chrome, "exit");
-    chrome.kill();
-    await exited;
-  }
+  await context?.close();
   await rm(dir, { recursive: true, force: true, maxRetries: 4, retryDelay: 250 });
 }
