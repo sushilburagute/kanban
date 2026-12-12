@@ -1,7 +1,7 @@
 # ADR-0004 — Next.js 15 App Router Baseline
 
 - **Date:** 2025-10-21
-- **Status:** Accepted
+- **Status:** App Router retained. The current stack uses Next.js 16 and Node.js 24. See the [current architecture](../ARCHITECTURE.md).
 
 ## Context
 - Requirements include a marketing landing page, routed board views, and a stats dashboard.

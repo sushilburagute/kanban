@@ -36,6 +36,7 @@ type WorkspaceState = {
   tasksByBoard: Record<string, KanbanTask[]>;
   tasksLoaded: Record<string, boolean>;
   hydrated: boolean;
+  readFailed: boolean;
 
   hydrate: () => Promise<void>;
   loadBoardTasks: (boardId: string) => Promise<void>;
@@ -103,6 +104,7 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
     tasksByBoard: {},
     tasksLoaded: {},
     hydrated: false,
+    readFailed: false,
 
     hydrate: async () => {
       if (hydrationStarted) return;
@@ -112,10 +114,7 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
         const boards = await readBoards();
         set({ boards, hydrated: true });
       } catch {
-        set({ hydrated: true });
-        toast.error("Couldn't open local storage", {
-          description: "Boards can't be loaded or saved in this browser session.",
-        });
+        set({ readFailed: true });
       }
     },
 
@@ -135,10 +134,8 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
           tasksByBoard: { ...current.tasksByBoard, [boardId]: tasks ?? [] },
         }));
       } catch {
-        set((current) => ({
-          tasksByBoard: { ...current.tasksByBoard, [boardId]: [] },
-        }));
-        toast.error("Couldn't load this board's tasks");
+        // Never expose a failed read as an editable empty board.
+        set({ readFailed: true });
       }
     },
 

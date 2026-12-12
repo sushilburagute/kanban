@@ -1,4 +1,6 @@
-# Kanban Workspace – Low-Level Design
+# Kanban Workspace â€“ Low-Level Design
+
+> Historical snapshot of the original implementation. See the [current architecture](ARCHITECTURE.md) and [setup guide](../README.md) for the current release.
 
 ## 1. Purpose & Assumptions
 This LLD explains how the local-first kanban experience is realized in code. It focuses on concrete modules, component contracts, data structures, side effects, and operational considerations. Scope is limited to the Next.js client application; there is no backend. Assumptions: single-user browser sessions, IndexedDB availability, and modern evergreen browsers with ES2022 support.

@@ -10,7 +10,7 @@ export function BoardCard({ snapshot }: { snapshot: BoardSnapshot }) {
 
   const lastUpdatedLabel = lastUpdatedAt ? formatTimeDistance(new Date(lastUpdatedAt)) : "—";
   const upcomingDueLabel = upcomingDueDate
-    ? `Next due ${formatTimeDistance(new Date(upcomingDueDate))}`
+    ? `Earliest open deadline: ${new Date(upcomingDueDate).toLocaleDateString(undefined, { timeZone: "UTC" })}`
     : "No upcoming due dates";
 
   return (

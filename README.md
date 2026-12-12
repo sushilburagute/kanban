@@ -1,70 +1,44 @@
 # Kanban Workspace
 
-Kanban Workspace is a minimalist board for planning projects and keeping teams aligned. It runs entirely in the browser, stores everything locally in IndexedDB, and keeps momentum high with drag-and-drop, quick dialogs, and concise stats.
+Plan projects on personal boards stored in your browser. Try moving **Print proofs** on the 3D demo at `/`. The sample card resets on reload and never touches your workspace.
 
-## Features
+## Run locally
 
-- 🗂️ Multiple boards with optional “starter pack” sample tasks when you create a board.
-- ↕️ Column-based drag-and-drop powered by [`@dnd-kit`](https://github.com/clauderic/dnd-kit).
-- 💾 Local-first persistence—no accounts, no backend, everything stays on your device.
-- 🌗 Light/dark theme toggle and responsive sidebar navigation.
-- 📊 Stats dashboard summarising board totals, completion rate, and last activity.
-- 🧹 Workspace reset flow to clear every board and task in one click.
+Use Node.js 24 and Yarn Classic 1.22 with the checked-in `yarn.lock`.
 
-## Tech Stack
-
-- [Next.js 15 App Router](https://nextjs.org/docs/app)
-- [React 19](https://react.dev/)
-- [`@dnd-kit` sortable](https://github.com/clauderic/dnd-kit)
-- [Lucide](https://lucide.dev/) icon set
-- Tailwind CSS with shadcn-inspired primitives
-
-## Requirements
-
-- Node.js 20 or newer (matching the Next.js 15 support matrix)
-- npm 9+ (feel free to swap in pnpm/yarn/bun and adjust commands)
-
-## Getting Started
-
-Install dependencies and run the development server:
-
-```bash
-npm install
-npm run dev
+```sh
+yarn install --frozen-lockfile
+yarn dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to explore the workspace.
+Open [localhost:3000](http://localhost:3000). Choose **Open my boards** to create a board or return to your first one.
 
-### Useful scripts
+## Work with cards
 
-- `npm run dev` – start the Turbopack dev server.
-- `npm run build` – create the production build.
-- `npm run start` – serve the production build.
-- `npm run lint` – run ESLint with Next.js defaults.
+- Create an empty board or include starter tasks. Add or reorder columns and choose which count as done.
+- Click a card to edit it. Press `/` to search titles, descriptions and labels. Combine search with priority, label and due date filters. Clear filters to drag cards again.
+- Open **Stats** to check completion across boards and see each column’s card count.
+- Open **Settings** to change the theme, back up your work or reset the workspace.
 
-## Usage Tips
+## Backups and privacy
 
-- **Create boards:** Use the sidebar “Add board” button or the empty-state CTA. Toggle **Include starter tasks** to seed the board with curated sample cards.
-- **Organise tasks:** Drag cards between columns to change status and click any card to edit or delete.
-- **Reset workspace:** The sidebar footer includes **Reset workspace**, which wipes all boards and tasks from IndexedDB.
-- **Review stats:** Visit `/stats` for per-board totals, completion rate, and upcoming due dates.
+Boards and cards live in IndexedDB for this browser profile and origin. A different hostname or port opens a separate workspace. There is no account or automatic sync.
 
-## Project Layout
+Choose **Settings → Export backup** before clearing site data, switching browsers or resetting. The JSON contains your card text, so keep it private. To restore, choose **Import backup**, review the summary and select **Import and replace**. This replaces every board in the current workspace. Reset has no undo.
 
-```
-src/
-├─ app/                # Routes for home, boards, stats
-├─ components/         # UI primitives and kanban-specific components
-├─ data/               # Static configuration (default columns, labels)
-├─ hooks/              # Shared hooks (persistent tasks, etc.)
-├─ lib/                # Domain helpers and IndexedDB access
-└─ types/              # TypeScript domain models
-```
+The app loads Google Analytics. Custom events can include board, column and task IDs, priority, label counts and whether a deadline exists. The event calls omit titles, descriptions and label text. See [architecture](docs/ARCHITECTURE.md) for details.
 
-## Deployment
+## Development
 
-Any platform that supports Next.js 15 works out of the box. Deploying to [Vercel](https://vercel.com/) is as easy as connecting the repository—no environment variables are required because storage is browser-side.
+| Command | Purpose |
+| --- | --- |
+| `yarn lint` | Run ESLint |
+| `yarn typecheck` | Check TypeScript without emitting files |
+| `yarn test` | Run the Node test suite with tsx |
+| `yarn verify` | Run lint, type checks and tests |
+| `yarn build` | Build the Next.js production app |
+| `yarn start` | Serve the production build |
 
-## Contributing
+Before submitting a change, run `yarn verify` and `yarn build`. For storage changes, also test a backup round trip with disposable data in a separate browser profile.
 
-Issues and pull requests are welcome. If you notice a UX papercut or want to expand the analytics, open a discussion. Before submitting changes, run `npm run lint` to keep the codebase consistent.
+Run `yarn smoke` with Chrome installed and the production app running on localhost:3000. Set `BASE_URL` to test another local port. The test uses disposable profiles and blocks third-party requests and service workers.

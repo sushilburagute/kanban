@@ -6,37 +6,16 @@ import { Search, X } from "lucide-react";
 import { PRIORITY_DOT, PRIORITY_LABEL_SHORT, PRIORITY_ORDER } from "@/lib/priority";
 import { TOGGLE_OFF, TOGGLE_ON } from "@/lib/styles";
 import { cn } from "@/lib/utils";
-import type { KanbanTask, TaskPriority } from "@/types/kanban";
+import type { TaskPriority } from "@/types/kanban";
+import { EMPTY_FILTER, isFilterActive, type BoardFilter } from "@/lib/filters";
 
-export type BoardFilter = {
-  query: string;
-  priorities: TaskPriority[];
-  label: string | null;
+const dueOptions = {
+  all: "All dates",
+  overdue: "Overdue",
+  today: "Due today",
+  week: "Next 7 days",
+  none: "No due date",
 };
-
-export const EMPTY_FILTER: BoardFilter = { query: "", priorities: [], label: null };
-
-export function isFilterActive(filter: BoardFilter) {
-  return filter.query.trim().length > 0 || filter.priorities.length > 0 || filter.label !== null;
-}
-
-export function taskMatchesFilter(task: KanbanTask, filter: BoardFilter) {
-  const query = filter.query.trim().toLowerCase();
-  if (query) {
-    const haystack = `${task.title} ${task.description ?? ""} ${task.labels.join(" ")}`.toLowerCase();
-    if (!haystack.includes(query)) return false;
-  }
-
-  if (filter.priorities.length && !filter.priorities.includes(task.priority)) {
-    return false;
-  }
-
-  if (filter.label && !task.labels.includes(filter.label)) {
-    return false;
-  }
-
-  return true;
-}
 
 type FilterBarProps = {
   filter: BoardFilter;
@@ -108,12 +87,28 @@ export function FilterBar({ filter, onChange, labels }: FilterBarProps) {
         })}
       </div>
 
+      <select
+        value={filter.due}
+        onChange={(event) => onChange({ ...filter, due: event.target.value as BoardFilter["due"] })}
+        className={cn(
+          "h-8 max-w-full rounded-md border border-input bg-transparent px-2 font-mono text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          filter.due === "all" ? "text-muted-foreground" : "text-foreground"
+        )}
+        aria-label="Filter by due date"
+      >
+        {Object.entries(dueOptions).map(([value, label]) => (
+          <option key={value} value={value} className="bg-card text-foreground">
+            {label}
+          </option>
+        ))}
+      </select>
+
       {labels.length ? (
         <select
           value={filter.label ?? ""}
           onChange={(event) => onChange({ ...filter, label: event.target.value || null })}
           className={cn(
-            "h-8 rounded-md border border-input bg-transparent px-2 font-mono text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "h-8 max-w-full rounded-md border border-input bg-transparent px-2 font-mono text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             filter.label ? "text-foreground" : "text-muted-foreground"
           )}
           aria-label="Filter by label"

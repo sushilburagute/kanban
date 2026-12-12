@@ -1,0 +1,116 @@
+.home {
+  margin: auto;
+  width: min(90%, 1320px);
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+
+.home header, .home footer, .home a, .home strong, .home footer span,
+.title, .lane, .demo small, .demo figcaption, .demo figcaption button {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+}
+.home header, .home footer, .title, .demo figcaption { justify-content: space-between; }
+.home header, .home footer { min-height: 76px; font-size: 14px; }
+.home strong { font-size: 24px; letter-spacing: -.05em; }
+.home strong svg, .home footer svg { color: var(--brand); }
+.home header a:hover, .demo figcaption button:hover { text-decoration: underline; }
+.home section {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 44% 53%;
+  gap: 3%;
+  align-items: center;
+  padding: 2.5rem 0;
+}
+.copy h1 {
+  font-size: clamp(70px, 7.1vw, 112px);
+  font-weight: 730;
+  letter-spacing: -.05em;
+  line-height: .94;
+}
+.copy p { max-width: 35ch; font-size: clamp(17px,1.5vw,22px); line-height: 1.55; margin: 1.6em 0; }
+.copy p, .copy small, .home footer, .demo figcaption {
+  color: color-mix(in srgb, var(--foreground) 70%, var(--background));
+}
+.copy a {
+  width: fit-content;
+  background: var(--brand);
+  color: var(--brand-foreground);
+  padding: .95rem 1.3rem;
+  border-radius: 8px;
+  font-weight: 650;
+  gap: 1.6rem;
+}
+.copy a:hover { filter: brightness(1.1); }
+.copy small { display: block; margin-top: 1rem; font-size: 13px; }
+.home footer { border-top: 1px solid var(--border); }
+.home footer svg { width: 17px; }
+.demo { container-type: inline-size; perspective: 1250px; position: relative; }
+.demo::before {
+  content: "";
+  position: absolute;
+  inset: -12% -4% 0;
+  background: radial-gradient(ellipse, #da583942, transparent 69%);
+}
+.board, .lanes { transform-style: preserve-3d; }
+.board {
+  transform: rotateX(15deg) rotateY(-13deg) rotateZ(5deg);
+  background: linear-gradient(125deg,#403837,#201c1d 58%,#302525);
+  color: #f3e9e5;
+  border: 1px solid #786865;
+  border-radius: 3cqw;
+  padding: 4cqw;
+  box-shadow: 0 1px #766864,0 5px #443937,0 9px #241f1e,0 12px #171416,0 6cqw 8cqw -2cqw #0008;
+  font-size: 2.55cqw;
+  font-weight: 600;
+}
+.title { font-size: 4cqw; letter-spacing: -.04em; margin-bottom: 4cqw; }
+.title span + span, .demo small { font: 400 2cqw var(--font-mono); letter-spacing: 0; }
+.title span + span { color: #c8beba; }
+.lanes { display: grid; grid-template-columns: repeat(3,32%); gap: 2%; position: relative; padding-bottom: 23cqw; }
+.lane { gap: 1cqw; font-size: 2.35cqw; padding-bottom: 2cqw; border-bottom: 1px solid #ffffff30; }
+.lane span { margin-left: auto; color: #c8beba; }
+.lane svg, .demo small svg { width: 2.6cqw; height: 2.6cqw; }
+.lanes > div:nth-child(2) .lane svg { color: #ff875d; }
+.print, .ticket {
+  background: #eee8df;
+  color: #241e1c;
+  padding: 1.5cqw;
+  border-radius: 1cqw;
+  margin-top: 2.8cqw;
+  box-shadow: 0 2px #aaa098,0 4px #dbd1c7,0 1.4cqw 2cqw #0006;
+}
+.print > svg { width: 100%; margin-bottom: 1.8cqw; border-radius: .5cqw; }
+.demo small { gap: .8cqw; margin-top: 1.7cqw; }
+.ticket {
+  text-align: left;
+  cursor: pointer;
+  position: absolute;
+  bottom: 2cqw;
+  width: 32%;
+  padding: 2.6cqw;
+  background: linear-gradient(140deg,#ff9464,#f0673e);
+  transform: translateZ(5cqw) rotateZ(-7deg);
+  box-shadow: 0 2px #9e4328,0 4px #da5934,-1cqw 4cqw 3cqw #0008;
+}
+.ticket small { justify-content: space-between; margin-top: 3cqw; }
+.demo figcaption { position: relative; margin: 11cqw 2% 0; font-size: clamp(12px,2.4cqw,15px); }
+.demo figcaption button { color: var(--foreground); cursor: pointer; padding: 10px 0; }
+.demo figcaption svg { width: 16px; }
+@media (prefers-reduced-motion: no-preference) {
+  .board, .ticket { transition: transform .4s ease, left .45s ease; }
+  .demo:focus-within .board, .demo:hover .board { transform: rotateX(6deg) rotateY(-5deg) rotateZ(1deg); }
+  .ticket:hover { transform: translateZ(7cqw) rotateZ(-3deg); }
+}
+@media (max-width: 820px) {
+  .home { width: 88%; }
+  .home header { min-height: 68px; }
+  .home section { grid-template-columns: 100%; gap: 2rem; padding: 2.5rem 0; }
+  .copy h1 { font-size: clamp(58px,13vw,84px); }
+  .copy p { margin: 1.25em 0; }
+  .demo { width: min(100%,540px); margin: auto; }
+  .home footer { flex-wrap: wrap; justify-content: center; gap: 12px 20px; padding: 20px 0; font-size: 12px; }
+}

@@ -1,24 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo, IBM_Plex_Mono } from "next/font/google";
+import "@fontsource-variable/archivo/index.css";
+import "@fontsource/ibm-plex-mono/latin-400.css";
 import "./globals.css";
-import { Toaster } from "@/components/ui/toaster";
 import { ThemeProvider } from "@/components/contexts/ThemeProvider";
-import { SidebarProvider } from "@/components/ui/sidebar";
-import { AppSidebar } from "@/components/ui/app-sidebar";
-import { ResponsiveSidebarTrigger } from "@/components/ui/trigger";
 import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistration";
 import { GoogleAnalytics } from "@next/third-parties/google";
-
-const archivo = Archivo({
-  variable: "--font-archivo",
-  subsets: ["latin"],
-});
-
-const plexMono = IBM_Plex_Mono({
-  variable: "--font-plex-mono",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-});
 
 export const metadata: Metadata = {
   title: "Kanban — a signboard for your work",
@@ -43,7 +29,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html
       lang="en"
-      className={`${archivo.variable} ${plexMono.variable}`}
       suppressHydrationWarning
     >
       <body className="antialiased">
@@ -53,12 +38,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           enableSystem
           disableTransitionOnChange
         >
-          <SidebarProvider>
-            <ResponsiveSidebarTrigger />
-            <AppSidebar />
-            {children}
-          </SidebarProvider>
-          <Toaster />
+          {children}
         </ThemeProvider>
         <ServiceWorkerRegistration />
         <GoogleAnalytics gaId="G-ZW5YN6VN7L" />

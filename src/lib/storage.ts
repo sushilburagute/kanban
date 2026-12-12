@@ -16,21 +16,16 @@ const LEGACY_DEFAULT_BOARD_ID = "welcome-board";
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
-function isBrowserEnvironment() {
-  return typeof window !== "undefined" && typeof indexedDB !== "undefined";
-}
-
 function getDatabase(): Promise<IDBDatabase> {
-  if (!isBrowserEnvironment()) {
+  if (typeof indexedDB === "undefined") {
     return Promise.reject(new Error("IndexedDB is not available."));
   }
 
   if (!dbPromise) {
-    dbPromise = new Promise((resolve, reject) => {
+    dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open(DB_NAME, DB_VERSION);
 
       request.onerror = () => {
-        dbPromise = null;
         reject(request.error ?? new Error("Failed to open IndexedDB."));
       };
 
@@ -47,8 +42,17 @@ function getDatabase(): Promise<IDBDatabase> {
       };
 
       request.onsuccess = () => {
-        resolve(request.result);
+        const db = request.result;
+        db.onversionchange = () => {
+          db.close();
+          dbPromise = null;
+        };
+        db.onclose = () => { dbPromise = null; };
+        resolve(db);
       };
+    }).catch((error) => {
+      dbPromise = null;
+      throw error;
     });
   }
 
@@ -128,10 +132,6 @@ export function normalizeTask(value: unknown, columns: BoardColumn[]): KanbanTas
 }
 
 export async function readBoards(): Promise<KanbanBoard[]> {
-  if (!isBrowserEnvironment()) {
-    return [];
-  }
-
   const db = await getDatabase();
   return await new Promise<KanbanBoard[]>((resolve, reject) => {
     const transaction = db.transaction(BOARD_STORE_NAME, "readonly");
@@ -151,27 +151,34 @@ export async function readBoards(): Promise<KanbanBoard[]> {
   });
 }
 
-export async function writeBoard(board: KanbanBoard): Promise<void> {
-  if (!isBrowserEnvironment()) {
-    return;
-  }
-
+// A successful request can still be rolled back (e.g. at quota checks).
+// Only acknowledge writes after the entire transaction commits.
+async function writeTransaction(
+  stores: string[],
+  enqueue: (transaction: IDBTransaction) => void
+): Promise<void> {
   const db = await getDatabase();
-  await new Promise<void>((resolve, reject) => {
-    const transaction = db.transaction(BOARD_STORE_NAME, "readwrite");
-    const store = transaction.objectStore(BOARD_STORE_NAME);
-    const request = store.put(board);
+  return new Promise<void>((resolve, reject) => {
+    const transaction = db.transaction(stores, "readwrite");
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error ?? new Error("Storage write aborted."));
+    try {
+      enqueue(transaction);
+    } catch (error) {
+      // Synchronous failures like DataCloneError do not abort prior requests.
+      transaction.abort();
+      reject(error);
+    }
+  });
+}
 
-    request.onerror = () => reject(request.error);
-    request.onsuccess = () => resolve();
+export function writeBoard(board: KanbanBoard): Promise<void> {
+  return writeTransaction([BOARD_STORE_NAME], (tx) => {
+    tx.objectStore(BOARD_STORE_NAME).put(board);
   });
 }
 
 export async function readStoredTasks(board: KanbanBoard): Promise<KanbanTask[] | null> {
-  if (!isBrowserEnvironment()) {
-    return null;
-  }
-
   const db = await getDatabase();
   const raw = await new Promise<unknown>((resolve, reject) => {
     const transaction = db.transaction(TASK_STORE_NAME, "readonly");
@@ -188,7 +195,7 @@ export async function readStoredTasks(board: KanbanBoard): Promise<KanbanTask[] 
       if (board.id === LEGACY_DEFAULT_BOARD_ID) {
         // Very old installs stored the single board's tasks under a fixed key.
         const legacyRequest = store.get(LEGACY_TASKS_KEY);
-        legacyRequest.onerror = () => resolve(null);
+        legacyRequest.onerror = () => reject(legacyRequest.error);
         legacyRequest.onsuccess = () =>
           resolve(Array.isArray(legacyRequest.result) ? legacyRequest.result : null);
       } else {
@@ -206,57 +213,23 @@ export async function readStoredTasks(board: KanbanBoard): Promise<KanbanTask[] 
   return normalizeTaskOrder(tasks);
 }
 
-export async function writeStoredTasks(boardId: string, tasks: KanbanTask[]): Promise<void> {
-  if (!isBrowserEnvironment()) {
-    return;
-  }
-
-  const db = await getDatabase();
-
-  await new Promise<void>((resolve, reject) => {
-    const transaction = db.transaction(TASK_STORE_NAME, "readwrite");
-    const store = transaction.objectStore(TASK_STORE_NAME);
-    const request = store.put(tasks, boardId);
-
-    request.onerror = () => reject(request.error);
-    request.onsuccess = () => resolve();
+export function writeStoredTasks(boardId: string, tasks: KanbanTask[]): Promise<void> {
+  return writeTransaction([TASK_STORE_NAME], (tx) => {
+    tx.objectStore(TASK_STORE_NAME).put(tasks, boardId);
   });
 }
 
-export async function deleteStoredBoard(boardId: string): Promise<void> {
-  if (!isBrowserEnvironment()) {
-    return;
-  }
-
-  const db = await getDatabase();
-  await new Promise<void>((resolve, reject) => {
-    const transaction = db.transaction([BOARD_STORE_NAME, TASK_STORE_NAME], "readwrite");
-    const boardStore = transaction.objectStore(BOARD_STORE_NAME);
-    const taskStore = transaction.objectStore(TASK_STORE_NAME);
-
-    boardStore.delete(boardId);
-    taskStore.delete(boardId);
-
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error ?? new Error("Failed to delete board"));
-    transaction.onabort = () => reject(transaction.error ?? new Error("Failed to delete board"));
+export function deleteStoredBoard(boardId: string): Promise<void> {
+  return writeTransaction([BOARD_STORE_NAME, TASK_STORE_NAME], (tx) => {
+    tx.objectStore(BOARD_STORE_NAME).delete(boardId);
+    tx.objectStore(TASK_STORE_NAME).delete(boardId);
   });
 }
 
-export async function clearAllStoredData(): Promise<void> {
-  if (!isBrowserEnvironment()) {
-    return;
-  }
-
-  const db = await getDatabase();
-  await new Promise<void>((resolve, reject) => {
-    const transaction = db.transaction([BOARD_STORE_NAME, TASK_STORE_NAME], "readwrite");
-    transaction.objectStore(BOARD_STORE_NAME).clear();
-    transaction.objectStore(TASK_STORE_NAME).clear();
-
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error ?? new Error("Failed to reset data"));
-    transaction.onabort = () => reject(transaction.error ?? new Error("Failed to reset data"));
+export function clearAllStoredData(): Promise<void> {
+  return writeTransaction([BOARD_STORE_NAME, TASK_STORE_NAME], (tx) => {
+    tx.objectStore(BOARD_STORE_NAME).clear();
+    tx.objectStore(TASK_STORE_NAME).clear();
   });
 }
 
@@ -282,49 +255,84 @@ export type ParsedImport = {
   tasksByBoard: Record<string, KanbanTask[]>;
 };
 
-/** Parses an exported backup, tolerating unknown fields. Throws on bad shape. */
-export function parseWorkspaceExport(raw: unknown): ParsedImport {
-  if (typeof raw !== "object" || raw === null) {
-    throw new Error("Not a kanban backup file.");
-  }
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
-  const record = raw as Record<string, unknown>;
-  if (record.app !== "kanban" || !Array.isArray(record.boards)) {
+function validDates(record: Record<string, unknown>, fields: string[]) {
+  return fields.every((field) => {
+    const value = record[field];
+    return value === undefined || (isNonEmptyString(value) && Number.isFinite(Date.parse(value)));
+  });
+}
+
+/** Reject partial restores instead of silently dropping malformed entries. */
+export function parseWorkspaceExport(raw: unknown): ParsedImport {
+  if (!isRecord(raw) || raw.app !== "kanban" || !Array.isArray(raw.boards)) {
     throw new Error("Not a kanban backup file.");
   }
+  if (raw.version !== 1) throw new Error("Unsupported kanban backup version.");
+  if (!raw.boards.length) throw new Error("The backup file contains no boards.");
 
   const boards: KanbanBoard[] = [];
   const tasksByBoard: Record<string, KanbanTask[]> = {};
 
-  for (const entry of record.boards) {
+  for (const entry of raw.boards) {
     const board = normalizeBoard(entry);
-    if (!board) continue;
+    if (
+      !board || !isRecord(entry) || !Array.isArray(entry.tasks) ||
+      !board.name.trim() || !/^[a-zA-Z0-9_-]+$/.test(board.id) ||
+      board.id in tasksByBoard || !validDates(entry, ["createdAt", "updatedAt"])
+    ) {
+      throw new Error("The backup contains an invalid or duplicate board.");
+    }
 
-    const rawTasks =
-      typeof entry === "object" && entry !== null && Array.isArray((entry as Record<string, unknown>).tasks)
-        ? ((entry as Record<string, unknown>).tasks as unknown[])
-        : [];
+    // Older boards can omit columns, but an explicit list must be complete.
+    const ids = new Set(board.columns.map((column) => column.id));
+    if (
+      ids.size !== board.columns.length ||
+      (entry.columns !== undefined && (
+        !Array.isArray(entry.columns) || entry.columns.length !== board.columns.length ||
+        entry.columns.some((column) => !isRecord(column) ||
+          (column.countsAsDone !== undefined && typeof column.countsAsDone !== "boolean"))
+      )) ||
+      board.columns.some((column) => !column.id.trim() || !column.title.trim())
+    ) {
+      throw new Error("The backup contains an invalid or duplicate column.");
+    }
 
+    const tasks = entry.tasks.map((value: unknown) => {
+      const task = normalizeTask(value, board.columns);
+      if (
+        !task || !isRecord(value) || !task.id.trim() || !task.title.trim() ||
+        ids.has(task.id) || value.columnId !== task.columnId ||
+        !validDates(value, ["createdAt", "updatedAt", "dueDate"]) ||
+        (value.priority !== undefined && value.priority !== task.priority) ||
+        (value.description !== undefined && typeof value.description !== "string") ||
+        (value.order !== undefined && !Number.isFinite(value.order)) ||
+        (value.labels !== undefined && (!Array.isArray(value.labels) || !value.labels.every(isNonEmptyString)))
+      ) {
+        throw new Error("The backup contains an invalid or duplicate card.");
+      }
+      ids.add(task.id);
+      return task;
+    });
     boards.push(board);
-    tasksByBoard[board.id] = normalizeTaskOrder(
-      rawTasks
-        .map((task) => normalizeTask(task, board.columns))
-        .filter((task): task is KanbanTask => !!task)
-    );
-  }
-
-  if (!boards.length) {
-    throw new Error("The backup file contains no boards.");
+    tasksByBoard[board.id] = normalizeTaskOrder(tasks);
   }
 
   return { boards, tasksByBoard };
 }
 
-/** Replaces the entire workspace with the parsed backup contents. */
-export async function importWorkspace(data: ParsedImport): Promise<void> {
-  await clearAllStoredData();
-  for (const board of data.boards) {
-    await writeBoard(board);
-    await writeStoredTasks(board.id, data.tasksByBoard[board.id] ?? []);
-  }
+export function importWorkspace(data: ParsedImport): Promise<void> {
+  return writeTransaction([BOARD_STORE_NAME, TASK_STORE_NAME], (tx) => {
+    const boards = tx.objectStore(BOARD_STORE_NAME);
+    const tasks = tx.objectStore(TASK_STORE_NAME);
+    boards.clear();
+    tasks.clear();
+    for (const board of data.boards) {
+      boards.add(board);
+      tasks.add(data.tasksByBoard[board.id], board.id);
+    }
+  });
 }

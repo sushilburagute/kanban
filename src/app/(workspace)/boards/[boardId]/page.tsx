@@ -10,11 +10,13 @@ import { TaskDialog, type TaskDialogFormValues } from "@/components/kanban/TaskD
 import { ColumnDialog } from "@/components/kanban/ColumnDialog";
 import {
   EMPTY_FILTER,
-  FilterBar,
   isFilterActive,
-  taskMatchesFilter,
+  filterTasks,
+  localDateKey,
   type BoardFilter,
-} from "@/components/kanban/FilterBar";
+} from "@/lib/filters";
+import { FilterBar } from "@/components/kanban/FilterBar";
+import { TodayContext } from "@/components/kanban/KanbanTaskCard";
 import { CreateBoardDialog } from "@/components/boards/BoardDialogs";
 import { Button } from "@/components/ui/button";
 import { useBoardTasks, useWorkspaceHydration } from "@/hooks/use-workspace";
@@ -121,6 +123,30 @@ function EmptyWorkspace() {
   );
 }
 
+// Refresh all cards together at local midnight, including after laptop sleep.
+function useToday() {
+  const [today, setToday] = React.useState(() => localDateKey(new Date()));
+
+  React.useEffect(() => {
+    let timer: number;
+    function schedule() {
+      window.clearTimeout(timer);
+      const now = new Date();
+      setToday(localDateKey(now));
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      timer = window.setTimeout(schedule, midnight.getTime() - now.getTime());
+    }
+    schedule();
+    window.addEventListener("focus", schedule);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", schedule);
+    };
+  }, []);
+
+  return today;
+}
+
 function BoardView({ board }: { board: Board }) {
   const { tasks, ready } = useBoardTasks(board.id);
   const setBoardTasks = useWorkspaceStore((state) => state.setBoardTasks);
@@ -134,10 +160,15 @@ function BoardView({ board }: { board: Board }) {
   const [editingColumn, setEditingColumn] = React.useState<BoardColumn | null>(null);
   const [filter, setFilter] = React.useState<BoardFilter>(EMPTY_FILTER);
 
+  const today = useToday();
+  const doneColumns = React.useMemo(
+    () => new Set(board.columns.filter((column) => column.countsAsDone).map((column) => column.id)),
+    [board.columns]
+  );
   const filtering = isFilterActive(filter);
   const visibleTasks = React.useMemo(
-    () => (filtering ? tasks.filter((task) => taskMatchesFilter(task, filter)) : tasks),
-    [tasks, filter, filtering]
+    () => filterTasks(tasks, filter, doneColumns, today),
+    [tasks, filter, doneColumns, today]
   );
 
   const totalsByColumn = React.useMemo(() => {
@@ -154,12 +185,10 @@ function BoardView({ board }: { board: Board }) {
     return [...set].sort((a, b) => a.localeCompare(b));
   }, [tasks]);
 
-  const doneCount = React.useMemo(() => {
-    const doneColumns = new Set(
-      board.columns.filter((column) => column.countsAsDone).map((column) => column.id)
-    );
-    return tasks.filter((task) => doneColumns.has(task.columnId)).length;
-  }, [board.columns, tasks]);
+  const doneCount = React.useMemo(
+    () => tasks.filter((task) => doneColumns.has(task.columnId)).length,
+    [doneColumns, tasks]
+  );
 
   const dialogInitialValues = React.useMemo<TaskDialogFormValues>(() => {
     if (taskEditor.mode === "create") {
@@ -255,7 +284,7 @@ function BoardView({ board }: { board: Board }) {
         <FilterBar filter={filter} onChange={setFilter} labels={allLabels} />
 
         {filtering ? (
-          <p className="font-mono text-xs text-muted-foreground">
+          <p role="status" className="font-mono text-xs text-muted-foreground">
             Showing {visibleTasks.length} of {tasks.length} cards — drag is off while filtering.
           </p>
         ) : null}
@@ -263,18 +292,20 @@ function BoardView({ board }: { board: Board }) {
 
       <div className="-mx-4 flex-1 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
         {ready ? (
-          <KanbanBoard
-            columns={board.columns}
-            tasks={visibleTasks}
-            totalsByColumn={totalsByColumn}
-            filtering={filtering}
-            onTasksChange={(next) => setBoardTasks(board.id, next)}
-            onColumnsReorder={(from, to) => reorderColumns(board.id, from, to)}
-            onAddColumn={(title) => addColumn(board.id, title)}
-            onAddTask={(columnId) => setTaskEditor({ mode: "create", columnId })}
-            onTaskOpen={(task: KanbanTask) => setTaskEditor({ mode: "edit", taskId: task.id })}
-            onEditColumn={setEditingColumn}
-          />
+          <TodayContext value={today}>
+            <KanbanBoard
+              columns={board.columns}
+              tasks={visibleTasks}
+              totalsByColumn={totalsByColumn}
+              filtering={filtering}
+              onTasksChange={(next) => setBoardTasks(board.id, next)}
+              onColumnsReorder={(from, to) => reorderColumns(board.id, from, to)}
+              onAddColumn={(title) => addColumn(board.id, title)}
+              onAddTask={(columnId) => setTaskEditor({ mode: "create", columnId })}
+              onTaskOpen={(task: KanbanTask) => setTaskEditor({ mode: "edit", taskId: task.id })}
+              onEditColumn={setEditingColumn}
+            />
+          </TodayContext>
         ) : (
           <KanbanBoardSkeleton columns={board.columns.length} />
         )}

@@ -5,8 +5,17 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CalendarClock, GripVertical } from "lucide-react";
 
 import { PRIORITY_DOT, PRIORITY_FILL, PRIORITY_HEIGHT } from "@/lib/priority";
+import { toDateInputValue } from "@/lib/kanban";
 import { cn } from "@/lib/utils";
 import type { KanbanTask, TaskPriority } from "@/types/kanban";
+
+export const TodayContext = React.createContext("");
+
+const dueFormatter = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
 
 /**
  * The step wedge. Priority is read from two redundant channels — how tall
@@ -84,21 +93,12 @@ export function KanbanTaskCard({
     [onSelect, task]
   );
 
-  // Captured once per mount; overdue state doesn't need to tick live.
-  const [now] = React.useState(() => Date.now());
-
+  const today = React.useContext(TodayContext);
   const due = React.useMemo(() => {
-    if (!task.dueDate) return null;
-    const date = new Date(task.dueDate);
-    if (Number.isNaN(date.getTime())) return null;
-
-    const label = new Intl.DateTimeFormat(undefined, {
-      month: "short",
-      day: "numeric",
-    }).format(date);
-
-    return { label, overdue: !isDone && date.getTime() < now };
-  }, [task.dueDate, isDone, now]);
+    const day = toDateInputValue(task.dueDate);
+    if (!day) return null;
+    return { label: dueFormatter.format(new Date(day)), overdue: !isDone && day < today };
+  }, [task.dueDate, isDone, today]);
 
   return (
     <article

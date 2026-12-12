@@ -51,6 +51,7 @@ export default function StatsPage() {
           lastUpdatedAt = task.updatedAt;
         }
         if (
+          !doneColumns.has(task.columnId) &&
           task.dueDate &&
           (!upcomingDueDate || new Date(task.dueDate).getTime() < new Date(upcomingDueDate).getTime())
         ) {

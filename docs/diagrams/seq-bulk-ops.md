@@ -1,5 +1,7 @@
 # Sequence — Bulk Operation (Delete Board)
 
+> Historical snapshot of the original implementation. See the [current architecture](../ARCHITECTURE.md) and [setup guide](../../README.md) for the current release.
+
 > Assumption: “Bulk operations” map to destructive actions that touch multiple stores at
 > once. Deleting a board removes both its metadata and all tasks inside a single IndexedDB
 > transaction.
