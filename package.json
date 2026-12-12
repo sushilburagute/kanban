@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
-    "verify": "yarn lint && yarn typecheck && yarn test",
+    "verify": "pnpm lint && pnpm typecheck && pnpm test",
     "smoke": "node tests/smoke.mjs",
     "e2e": "playwright test",
     "format": "prettier --write src tests scripts playwright.config.ts next.config.ts public/sw.js",

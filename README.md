@@ -6,12 +6,12 @@ A personal project board that lives in your browser. Plan the day across project
 
 ## Start locally
 
-Use Node.js 24 and Yarn Classic 1.22.22. The repository tracks `yarn.lock`.
+Use Node.js 24 and pnpm 12.4.1. The repository tracks `pnpm-lock.yaml`.
 
 ```sh
-corepack enable
-yarn install --frozen-lockfile
-yarn dev
+npm install --global pnpm@12.4.1
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
 Open [localhost:3000](http://localhost:3000) and choose **Open my boards**. Start with a blank board, guide cards or a personal, software or content template. Your data belongs to the current origin and browser profile. Changing the hostname or port opens a different workspace.
@@ -51,20 +51,20 @@ No third-party analytics load. Optional action totals stay on device and can be 
 ## Verification
 
 ```sh
-yarn verify
-yarn format:check
-yarn build
-yarn start
+pnpm verify
+pnpm format:check
+pnpm build
+pnpm start
 ```
 
 In another terminal with the production app running, use the following commands.
 
 ```sh
-yarn playwright install chromium firefox webkit
-yarn e2e
-yarn smoke
-yarn bench
-yarn perf
+pnpm playwright install chromium firefox webkit
+pnpm e2e
+pnpm smoke
+pnpm bench
+pnpm perf
 ```
 
 Set `BASE_URL` for a different local port. Smoke uses installed Chrome locally. The browser suite uses disposable profiles and runs editor, drag, undo, mobile import and two-tab tests across all three engines. Chromium also runs accessibility and offline checks. See [architecture](docs/ARCHITECTURE.md), [contributing](CONTRIBUTING.md) and [release notes](CHANGELOG.md).

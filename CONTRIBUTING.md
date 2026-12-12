@@ -1,6 +1,6 @@
 # Contributing
 
-Use the Node and Yarn versions in the repository. Run `yarn format`, `yarn verify` and `yarn build`. After UI or storage changes run the production browser tests in the README.
+Use the Node and pnpm versions in the repository. Run `pnpm format`, `pnpm verify` and `pnpm build`. After UI or storage changes run the production browser tests in the README.
 
 - Add migration fixtures and rollback tests when changing IndexedDB. Preserve older backups.
 - Keep board data and identifiers out of remote telemetry. Use fictional data in screenshots.

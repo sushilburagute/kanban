@@ -1,6 +1,6 @@
 # Performance checks
 
-Run a production build on loopback. Set `BASE_URL` to that URL, then run `yarn bench` and `yarn perf` separately on an idle machine. Reports are written under `performance-results/` and uploaded by the checks workflow.
+Run a production build on loopback. Set `BASE_URL` to that URL, then run `pnpm bench` and `pnpm perf` separately on an idle machine. Reports are written under `performance-results/`.
 
 ## What the tests measure
 
@@ -14,7 +14,7 @@ Run a production build on loopback. Set `BASE_URL` to that URL, then run `yarn b
 | Search | Find cards outside the mounted window | Five queries, each under 1.5 seconds including automation |
 | Drag | 60 FPS | RequestAnimationFrame cadence during a cross-column move, with placement checked |
 
-Each audit starts with a fresh Chromium profile. The check uses the median LCP, CLS and performance score across three runs. Every run must meet the JavaScript and accessibility budgets. The workflow saves all three HTML reports and the individual and aggregate metrics in `landing.json`.
+Each audit starts with a fresh Chromium profile. The check uses the median LCP, CLS and performance score across three runs. Every run must meet the JavaScript and accessibility budgets. The script saves all three HTML reports and the individual and aggregate metrics in `landing.json`.
 
 Lighthouse also gates minimum scores of 90 for performance and 95 for accessibility. Axe scans selected rendered routes in Chromium. Neither check proves complete accessibility.
 
