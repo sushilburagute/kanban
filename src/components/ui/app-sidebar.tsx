@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as React from "react";
-import { useTheme } from "next-themes";
-import { BarChart3, Moon, Plus, Settings, Sun, Trash2 } from "lucide-react";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { BarChart3, Plus, Settings, Trash2 } from "lucide-react";
 
 import { CreateBoardDialog, DeleteBoardDialog } from "@/components/boards/BoardDialogs";
 import {
@@ -24,7 +24,6 @@ import {
 } from "@/components/ui/sidebar";
 import { useWorkspaceHydration } from "@/hooks/use-workspace";
 import { useWorkspaceStore } from "@/store/workspace";
-import { trackEvent } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 import type { KanbanBoard } from "@/types/kanban";
 
@@ -186,31 +185,6 @@ function Wordmark() {
       </span>
       <span className="text-lg font-bold tracking-tight text-sidebar-foreground">kanban</span>
     </Link>
-  );
-}
-
-function ThemeToggle() {
-  const { setTheme } = useTheme();
-
-  const handleToggle = React.useCallback(() => {
-    setTheme((current) => {
-      const next = current === "light" ? "dark" : "light";
-      trackEvent("theme_toggle", { theme: next });
-      return next;
-    });
-  }, [setTheme]);
-
-  return (
-    <button
-      type="button"
-      title="Toggle theme"
-      onClick={handleToggle}
-      className="relative flex h-8 w-8 items-center justify-center rounded-md text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-    >
-      <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-      <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-      <span className="sr-only">Toggle theme</span>
-    </button>
   );
 }
 

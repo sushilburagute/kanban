@@ -21,7 +21,7 @@ flowchart LR
 
 | Route | Initial work |
 | --- | --- |
-| `/` | Render the landing page and hydrate the CSS 3D demo. Moving its sample card updates component state only. |
+| `/` | Render the landing page and hydrate the CSS 3D demo. Updating the sample cards updates component state only. |
 | `/boards` | Read board metadata. Open the first board or show the creation prompt. |
 | `/boards/[boardId]` | Load that board’s cards on demand. Apply filters before rendering the sortable lanes. |
 | `/stats` | Request all boards’ cards and derive per-column totals and completion. |

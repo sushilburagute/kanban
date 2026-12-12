@@ -16,7 +16,7 @@ try {
     page.on("pageerror", (error) => errors.push(error.message));
     await page.route("**/*", route => new URL(route.request().url()).origin === new URL(baseURL).origin
       ? route.continue() : route.abort());
-    if (width === 320) await page.addInitScript(() => localStorage.setItem("theme", "light"));
+    if (width === 320) await page.addInitScript(() => localStorage.setItem("theme", "dark"));
     await page.goto("/");
     await page.evaluate(() => document.fonts.ready);
     if (process.env.SCREENSHOTS) await page.screenshot({ path: ".next/home-" + width + ".png", fullPage: true });
@@ -31,8 +31,15 @@ try {
     assert.equal(info.width, width);
     assert.equal(info.databases, 0);
     await page.getByRole("button", { name: "Move to Done", exact: true }).click();
-    await page.getByRole("button", { name: "Restart demo" }).click();
-    await page.getByText("Print proofs \u00b7 To do").waitFor();
+    await page.getByRole("button", { name: "Reopen card" }).click();
+    await page.getByText("Scout the pass \u00b7 To do").waitFor();
+    await page.getByRole("button", { name: "Next card" }).click();
+    await page.getByText("Set up camp \u00b7 Done").waitFor();
+    await page.getByRole("button", { name: "Previous card" }).click();
+    await page.getByText("Scout the pass \u00b7 To do").waitFor();
+    await page.getByRole("button", { name: "Toggle theme" }).click();
+    await page.locator(width === 320 ? "html.light" : "html.dark").waitFor();
+    if (process.env.SCREENSHOTS) await page.screenshot({ path: ".next/alternate-" + width + ".png", fullPage: true });
     if (width === 320) {
       await page.addInitScript(() => Object.defineProperty(window, "indexedDB", { value: undefined }));
       await page.goto("/boards");

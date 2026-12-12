@@ -7,7 +7,7 @@ import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistratio
 import { GoogleAnalytics } from "@next/third-parties/google";
 
 export const metadata: Metadata = {
-  title: "Kanban — a signboard for your work",
+  title: "Kanban | Personal project boards",
   description: "A local-first kanban board. No sign-in, no sync, no noise.",
   applicationName: "Kanban",
   appleWebApp: {
@@ -20,8 +20,8 @@ export const metadata: Metadata = {
 // Mirrors --background in globals.css for each theme. Keep in lockstep.
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#e6e2dd" },
-    { media: "(prefers-color-scheme: dark)", color: "#0d0b0c" },
+    { media: "(prefers-color-scheme: light)", color: "#f3f7f3" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a1b17" },
   ],
 };
 
@@ -34,7 +34,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="antialiased">
         <ThemeProvider
           attribute="class"
-          defaultTheme="dark"
+          defaultTheme="light"
           enableSystem
           disableTransitionOnChange
         >

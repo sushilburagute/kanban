@@ -1,19 +1,6 @@
 import type { TaskPriority } from "@/types/kanban";
 
-/**
- * Single source of truth for how priority is presented.
- *
- * The darkroom palette carries one hue, so priority is encoded as *density*
- * — how much of that hue is laid down — rather than as three separate
- * colours. The card spine renders this as a step wedge: the strip of
- * graduated density a darkroom uses to calibrate exposure. Height and
- * density move together, which means priority survives being read in
- * greyscale or by someone who can't separate the hues.
- *
- * These maps previously lived duplicated in KanbanTaskCard, TaskDialog and
- * FilterBar, where they had drifted out of agreement on both order and
- * label text.
- */
+/** Card markers use both height and green intensity to convey priority. */
 
 /** Descending — the order priority is listed in filters and legends. */
 export const PRIORITY_ORDER: readonly TaskPriority[] = ["high", "medium", "low"] as const;

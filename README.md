@@ -1,6 +1,6 @@
 # Kanban Workspace
 
-Plan projects on personal boards stored in your browser. Try moving **Print proofs** on the 3D demo at `/`. The sample card resets on reload and never touches your workspace.
+Plan projects on personal boards stored in your browser. Try the trail cards at `/`. Choose a card and change its status. The demo resets on reload and never touches your workspace.
 
 ## Run locally
 

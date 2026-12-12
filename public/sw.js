@@ -1,6 +1,7 @@
 /* Minimal offline shell for the local-first kanban app. */
-const CACHE_NAME = "kanban-shell-v2";
-const SHELL_URLS = ["/", "/boards"];
+const CACHE_NAME = "kanban-shell-v3";
+const ARTWORK = ["/route.svg", "/pass.svg", "/camp.svg"];
+const SHELL_URLS = ["/", "/boards", ...ARTWORK];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -30,7 +31,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   // Immutable build assets: cache-first.
-  if (url.pathname.startsWith("/_next/static/")) {
+  if (url.pathname.startsWith("/_next/static/") || ARTWORK.includes(url.pathname)) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
         const cached = await cache.match(request);
